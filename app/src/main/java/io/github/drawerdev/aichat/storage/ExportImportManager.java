@@ -33,6 +33,15 @@ public final class ExportImportManager {
     private static final int BUFFER_SIZE = 8192;
     private static final int MAX_IMPORT_BYTES = 16 * 1024 * 1024;
 
+    /**
+     * Identifier written to the "format" field of JSON exports.
+     * Imports do not check this field today. If a check is ever added, it must also accept
+     * {@link #LEGACY_EXPORT_FORMAT_IDS}, which files written by earlier builds carry.
+     */
+    public static final String EXPORT_FORMAT_ID = "hauntchat-export";
+    /** Older "format" values that an import check (if one is added) must keep accepting. */
+    public static final String[] LEGACY_EXPORT_FORMAT_IDS = {"ai-chat-universal-export"};
+
     private ExportImportManager() {}
 
     public static String buildMarkdownExport(ChatThread thread, List<ChatMessage> messages) {
@@ -40,7 +49,7 @@ public final class ExportImportManager {
         SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
 
         String title = (thread != null && thread.title != null && thread.title.length() > 0)
-                ? thread.title : "AI Chat Export";
+                ? thread.title : "HauntChat Export";
         sb.append("# ").append(title).append("\n\n");
 
         if (thread != null) {
@@ -115,15 +124,21 @@ public final class ExportImportManager {
      * Builds a portable JSON export containing only threads, messages, text attachments,
      * and system prompt presets. API keys, proxy tokens, and passcodes are strictly excluded.
      */
+    /** Top-level object of a JSON export ("format", "version", "exportedAt"), before any content. */
+    public static JSONObject newExportRoot() throws JSONException {
+        JSONObject root = new JSONObject();
+        root.put("format", EXPORT_FORMAT_ID);
+        root.put("version", EXPORT_FORMAT_VERSION);
+        root.put("exportedAt", System.currentTimeMillis());
+        return root;
+    }
+
     public static String buildJsonExport(List<ChatThread> threads, ChatDatabaseHelper dbHelper)
             throws JSONException {
         if (dbHelper == null) {
             throw new IllegalArgumentException("dbHelper must not be null");
         }
-        JSONObject root = new JSONObject();
-        root.put("format", "ai-chat-universal-export");
-        root.put("version", EXPORT_FORMAT_VERSION);
-        root.put("exportedAt", System.currentTimeMillis());
+        JSONObject root = newExportRoot();
 
         JSONArray promptsArr = new JSONArray();
         List<SystemPromptPreset> presets = dbHelper.getAllSystemPrompts();

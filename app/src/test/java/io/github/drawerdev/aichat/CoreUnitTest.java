@@ -693,6 +693,20 @@ public class CoreUnitTest {
     }
 
     @Test
+    public void testJsonExportFormatId() throws Exception {
+        JSONObject root = io.github.drawerdev.aichat.storage.ExportImportManager.newExportRoot();
+        Assert.assertEquals("hauntchat-export", root.getString("format"));
+        Assert.assertEquals("hauntchat-export",
+                io.github.drawerdev.aichat.storage.ExportImportManager.EXPORT_FORMAT_ID);
+        Assert.assertEquals(1, root.getInt("version"));
+        Assert.assertTrue(root.getLong("exportedAt") > 0);
+        // Markdown export without a thread title uses the app name
+        String md = io.github.drawerdev.aichat.storage.ExportImportManager.buildMarkdownExport(
+                null, new ArrayList<ChatMessage>());
+        Assert.assertTrue(md.startsWith("# HauntChat Export"));
+    }
+
+    @Test
     public void testPublicIdentifiers() {
         Assert.assertEquals("io.github.drawerdev.aichat", BuildConfig.APPLICATION_ID);
         Assert.assertEquals("io.github.drawerdev.aichat.fileprovider",

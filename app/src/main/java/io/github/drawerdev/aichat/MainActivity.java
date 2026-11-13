@@ -1929,7 +1929,7 @@ public class MainActivity extends Activity {
     // ---- Export / Import ----
 
     private void startExportJson() {
-        final String name = "aichat-backup-" + timestampName() + ".json";
+        final String name = "hauntchat-backup-" + timestampName() + ".json";
         if (Build.VERSION.SDK_INT >= 19) {
             try {
                 startActivityForResult(
