@@ -40,6 +40,7 @@ public final class SecurePrefManager {
     private static final String KEY_PROXY_DELEGATED_AUTH = "proxy_delegated_auth";
     private static final String KEY_PROXY_BYPASS_LOCAL = "proxy_bypass_local";
     private static final String KEY_DARK_THEME = "dark_theme";
+    private static final String KEY_UNTESTED_NOTICE_PREFIX = "untested_notice_shown_";
     private static final String KEY_MAX_IMAGE_EDGE_PX = "max_image_edge_px";
     private static final String KEY_CHAT_FONT_SIZE_SP = "chat_font_size_sp";
     private static final String KEY_LANGUAGE_MODE = "language_mode";
@@ -240,6 +241,15 @@ public final class SecurePrefManager {
 
     public void setProxyBypassLocal(boolean enabled) {
         prefs.edit().putBoolean(KEY_PROXY_BYPASS_LOCAL, enabled).apply();
+    }
+
+    /** Whether the one-time "the author has not tested this provider" notice was already shown. */
+    public boolean isUntestedNoticeShown(String providerId) {
+        return prefs.getBoolean(KEY_UNTESTED_NOTICE_PREFIX + providerId, false);
+    }
+
+    public void setUntestedNoticeShown(String providerId) {
+        prefs.edit().putBoolean(KEY_UNTESTED_NOTICE_PREFIX + providerId, true).apply();
     }
 
     public boolean isDarkTheme() {

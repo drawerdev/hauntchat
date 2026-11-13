@@ -26,6 +26,7 @@ import com.aichat.universal.markdown.NativeMarkdownRenderer;
 import com.aichat.universal.model.Attachment;
 import com.aichat.universal.model.ChatMessage;
 import com.aichat.universal.security.SecurePrefManager;
+import com.aichat.universal.util.ErrorReport;
 import com.aichat.universal.util.I18n;
 
 import java.io.File;
@@ -51,6 +52,9 @@ public class MessageAdapter extends BaseAdapter {
         void onLoadMoreHistory();
         void onAttachmentClick(Attachment attachment);
         void onToggleThinking(ChatMessage message);
+
+        /** "Copy error report" (openReportPage=false) or "Report" (true, only when a report URL is set). */
+        void onErrorReport(ChatMessage message, boolean openReportPage);
     }
 
     private static final int VIEW_TYPE_LOAD_MORE = 0;
@@ -586,6 +590,19 @@ public class MessageAdapter extends BaseAdapter {
                     ? msg.content
                     : I18n.tr("An error occurred", "エラーが発生しました"));
             holder.bodyContainer.addView(errTv);
+
+            LinearLayout reportRow = new LinearLayout(context);
+            reportRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rrLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rrLp.topMargin = ThemeTokens.dp(context, 6);
+            reportRow.setLayoutParams(rrLp);
+            reportRow.addView(createErrorReportButton(msg,
+                    I18n.tr("Copy error report", "エラー報告用の情報をコピー"), false));
+            if (ErrorReport.hasReportUrl()) {
+                reportRow.addView(createErrorReportButton(msg, I18n.tr("Report", "報告する"), true));
+            }
+            holder.bodyContainer.addView(reportRow);
         } else if (isMsgStreaming && (msg.content == null || msg.content.length() == 0)) {
             renderStreamingStatusIndicator(holder.bodyContainer);
         } else {
@@ -917,5 +934,33 @@ public class MessageAdapter extends BaseAdapter {
         synchronized void clear() {
             map.clear();
         }
+    }
+
+    private TextView createErrorReportButton(final ChatMessage msg, String label, final boolean openPage) {
+        TextView btn = new TextView(context);
+        btn.setText(label);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11, chatFontSizeSp - 3));
+        // Normal text colour (not subText) so it stays readable on dim, low-contrast screens.
+        btn.setTextColor(theme.text);
+        btn.setPadding(
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 6),
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 6));
+        ThemeTokens.setBg(btn, ThemeTokens.makeRoundedBg(context, theme.surface, theme.border, 12, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = ThemeTokens.dp(context, 6);
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                IconFactory.playTapBounce(v);
+                if (listener != null) {
+                    listener.onErrorReport(msg, openPage);
+                }
+            }
+        });
+        return btn;
     }
 }

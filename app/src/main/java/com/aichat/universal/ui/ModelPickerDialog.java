@@ -425,7 +425,7 @@ public class ModelPickerDialog {
         labels[0] = I18n.tr("All Providers", "すべて");
         int checkedIndex = 0;
         for (int i = 0; i < providers.length; i++) {
-            labels[i + 1] = providers[i].displayName;
+            labels[i + 1] = ProviderLabels.plainLabel(providers[i]);
             if (providers[i] == selectedFilterProvider) {
                 checkedIndex = i + 1;
             }
@@ -453,7 +453,7 @@ public class ModelPickerDialog {
         }
         providerLabel.setText(selectedFilterProvider == null
                 ? I18n.tr("All Providers", "すべて")
-                : selectedFilterProvider.displayName);
+                : ProviderLabels.plainLabel(selectedFilterProvider));
     }
 
     private void showStatus(String msg, boolean isError) {
@@ -769,7 +769,7 @@ public class ModelPickerDialog {
                     context, theme.accentBg, theme.accentBg, 8, 0));
 
             ProviderType p = ProviderType.fromId(model.providerId);
-            holder.subTv.setText(p.displayName + " · " + model.id);
+            holder.subTv.setText(ProviderLabels.plainLabel(p) + " · " + model.id);
             holder.subTv.setTextColor(theme.subText);
 
             return convertView;

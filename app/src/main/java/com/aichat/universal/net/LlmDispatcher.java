@@ -43,6 +43,12 @@ public final class LlmDispatcher {
         void onContentDelta(String delta);
         void onComplete();
         void onError(String message, boolean partialPreserved);
+
+        /**
+         * Called on the main thread right before {@link #onError}, with what the error report
+         * needs: the HTTP status (0 when there was none) and whether the request went via the proxy.
+         */
+        void onErrorDetails(int httpStatus, boolean viaProxy);
     }
 
     public interface ModelsCallback {
@@ -107,6 +113,7 @@ public final class LlmDispatcher {
         String apiKey = prefs.getApiKey(provider.id);
         String targetUrl = adapter.buildChatUrl(baseUrl, modelId, true);
         RoutingConfig routing = resolveRouting(targetUrl);
+        accumulator.setViaProxy(routing.useProxy);
 
         if (routing.useProxy && isBlank(routing.proxyUrl)) {
             accumulator.finishError("Proxy URL is not configured", false);
@@ -210,6 +217,7 @@ public final class LlmDispatcher {
                 String msg = state.errorMessage != null
                         ? state.errorMessage
                         : buildErrorMessage(state.statusCode, state.errorBody, state.exception);
+                accumulator.setHttpStatus(state.statusCode);
                 accumulator.finishError(msg, true);
                 return;
             }
@@ -228,6 +236,7 @@ public final class LlmDispatcher {
             String finalMsg = state.errorMessage != null
                     ? state.errorMessage
                     : buildErrorMessage(state.statusCode, state.errorBody, state.exception);
+            accumulator.setHttpStatus(state.statusCode);
             accumulator.finishError(finalMsg, false);
             return;
         }
@@ -693,6 +702,16 @@ public final class LlmDispatcher {
         private final StringBuilder contentBuf = new StringBuilder();
         private boolean flushScheduled = false;
         private boolean finished = false;
+        private volatile int errorHttpStatus = 0;
+        private volatile boolean viaProxy = false;
+
+        void setHttpStatus(int status) {
+            errorHttpStatus = status;
+        }
+
+        void setViaProxy(boolean proxy) {
+            viaProxy = proxy;
+        }
 
         private final Runnable flushRunnable = new Runnable() {
             @Override
@@ -842,6 +861,7 @@ public final class LlmDispatcher {
                         if (content != null) {
                             callback.onContentDelta(content);
                         }
+                        callback.onErrorDetails(errorHttpStatus, viaProxy);
                         callback.onError(message != null ? message : "Request failed", partialPreserved);
                     }
                 }

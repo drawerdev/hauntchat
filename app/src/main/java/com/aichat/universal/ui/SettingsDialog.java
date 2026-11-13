@@ -479,7 +479,7 @@ public class SettingsDialog {
         for (int i = 0; i < providers.length; i++) {
             final ProviderType p = providers[i];
             TextView pill = new TextView(context);
-            pill.setText(p.displayName);
+            pill.setText(ProviderLabels.pillLabel(p));
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             pill.setPadding(
                     ThemeTokens.dp(context, 10),
@@ -497,6 +497,7 @@ public class SettingsDialog {
                         requestFocusOnHolder();
                         selectedProvider = p;
                         updateProviderSectionUi();
+                        ProviderLabels.maybeShowUntestedNotice(context, prefManager, p);
                     }
                 }
             });
@@ -575,7 +576,7 @@ public class SettingsDialog {
             }
         }
         if (apiKeyLabel != null) {
-            apiKeyLabel.setText(selectedProvider.displayName + I18n.tr(" API Key", " API キー"));
+            apiKeyLabel.setText(ProviderLabels.plainLabel(selectedProvider) + I18n.tr(" API Key", " API キー"));
         }
         if (apiKeyInput != null) {
             apiKeyInput.setHint(selectedProvider.requiresKey

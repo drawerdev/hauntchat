@@ -50,6 +50,8 @@ import com.aichat.universal.model.ProviderType;
 import com.aichat.universal.model.SystemPromptPreset;
 import com.aichat.universal.net.LlmDispatcher;
 import com.aichat.universal.net.ProviderAdapter;
+import com.aichat.universal.ui.ProviderLabels;
+import com.aichat.universal.util.ErrorReport;
 import com.aichat.universal.net.RawHttpClient;
 import com.aichat.universal.security.SecurePrefManager;
 import com.aichat.universal.storage.AttachmentHelper;
@@ -97,6 +99,23 @@ public class MainActivity extends Activity {
 
     // State
     private ChatThread currentThread;
+    /** Error details per failed assistant message id, for "Copy error report" (kept in memory only). */
+    private final java.util.HashMap<Long, ErrorDetails> errorDetailsByMessageId =
+            new java.util.HashMap<Long, ErrorDetails>();
+
+    private static final class ErrorDetails {
+        final String providerId;
+        final String modelId;
+        final int httpStatus;
+        final boolean viaProxy;
+
+        ErrorDetails(String providerId, String modelId, int httpStatus, boolean viaProxy) {
+            this.providerId = providerId;
+            this.modelId = modelId;
+            this.httpStatus = httpStatus;
+            this.viaProxy = viaProxy;
+        }
+    }
     private final List<ChatMessage> messages = new ArrayList<ChatMessage>();
     private final List<Attachment> pendingAttachments = new ArrayList<Attachment>();
     private final List<ChatThread> drawerThreads = new ArrayList<ChatThread>();
@@ -551,6 +570,24 @@ public class MainActivity extends Activity {
             @Override
             public void onAttachmentClick(Attachment attachment) {
                 showAttachmentPreviewDialog(attachment);
+            }
+
+            @Override
+            public void onErrorReport(ChatMessage message, boolean openReportPage) {
+                if (message == null) {
+                    return;
+                }
+                ClipboardHelper.copyText(MainActivity.this, buildErrorReport(message));
+                Toast.makeText(MainActivity.this,
+                        I18n.tr("Error report copied (no API keys or chat content)",
+                                "報告用の情報をコピーしました（API キーや会話の中身は含みません）"),
+                        Toast.LENGTH_LONG).show();
+                if (openReportPage && ErrorReport.hasReportUrl()) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ErrorReport.REPORT_URL)));
+                    } catch (Exception ignored) {
+                    }
+                }
             }
 
             @Override
@@ -1386,6 +1423,12 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
+                    public void onErrorDetails(int httpStatus, boolean viaProxy) {
+                        errorDetailsByMessageId.put(assistantMsg.id,
+                                new ErrorDetails(provider.id, modelId, httpStatus, viaProxy));
+                    }
+
+                    @Override
                     public void onError(String message, boolean partialPreserved) {
                         if (partialPreserved && assistantMsg.content != null && assistantMsg.content.length() > 0) {
                             assistantMsg.content = assistantMsg.content
@@ -1404,6 +1447,30 @@ public class MainActivity extends Activity {
                 });
         activeCancelToken = tokenHolder[0];
         startStreamStatusTicker();
+    }
+
+    /** Report text for a failed reply. Never includes API keys, proxy token, base URLs or chat content. */
+    private String buildErrorReport(ChatMessage message) {
+        ErrorDetails d = errorDetailsByMessageId.get(message.id);
+        String providerId = d != null ? d.providerId
+                : (currentThread != null ? currentThread.providerId : activeProviderId);
+        ProviderType provider = ProviderType.fromId(providerId);
+        String modelId = d != null ? d.modelId : message.modelId;
+        String mode = d == null ? ErrorReport.MODE_UNKNOWN
+                : (d.viaProxy ? ErrorReport.MODE_PROXY : ErrorReport.MODE_DIRECT);
+        String appVersion = BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")";
+        return ErrorReport.build(
+                appVersion,
+                Build.VERSION.RELEASE,
+                Build.VERSION.SDK_INT,
+                Build.MANUFACTURER + " " + Build.MODEL,
+                provider.displayName,
+                modelId,
+                mode,
+                d != null ? d.httpStatus : 0,
+                message.content,
+                prefs.getApiKey(provider.id),
+                prefs.getProxyToken());
     }
 
     private void startStreamStatusTicker() {
@@ -1622,6 +1689,8 @@ public class MainActivity extends Activity {
                                 dbHelper.updateThreadModel(currentThread.id, activeProviderId, activeModelId);
                             }
                             updateHeaderLabels();
+                            ProviderLabels.maybeShowUntestedNotice(MainActivity.this, prefs,
+                                    ProviderType.fromId(activeProviderId));
                         }
                     }
                 });

@@ -9,6 +9,8 @@ import com.aichat.universal.net.LlmDispatcher;
 import com.aichat.universal.net.ProviderAdapter;
 import com.aichat.universal.net.RawHttpClient;
 import com.aichat.universal.security.SecurePrefManager;
+import com.aichat.universal.ui.ProviderLabels;
+import com.aichat.universal.util.ErrorReport;
 import com.aichat.universal.util.I18n;
 
 import org.json.JSONObject;
@@ -369,6 +371,9 @@ public class CoreUnitTest {
 
             @Override
             public void onError(String message, boolean partialPreserved) {}
+
+            @Override
+            public void onErrorDetails(int httpStatus, boolean viaProxy) {}
         };
         cb.onStatus(LlmDispatcher.STATUS_CONNECTING, 0, 2, 0);
         cb.onStatus(LlmDispatcher.STATUS_RETRYING, 1, 2, 503);
@@ -595,6 +600,96 @@ public class CoreUnitTest {
         Assert.assertFalse(models.get(1).supportsThinking);
         Assert.assertTrue(models.get(2).supportsVision);
         Assert.assertTrue(models.get(2).supportsThinking);
+    }
+
+    // ---- Provider order, "Untested" marks, error report ----
+
+    @Test
+    public void testProviderOrder() {
+        ProviderType[] expected = {
+                ProviderType.GEMINI, ProviderType.OPENROUTER, ProviderType.OPENAI_COMPAT,
+                ProviderType.OPENAI, ProviderType.ANTHROPIC, ProviderType.OLLAMA,
+        };
+        Assert.assertArrayEquals(expected, ProviderType.values());
+        // ids are what gets persisted; they must not change with the order
+        Assert.assertEquals("gemini", ProviderType.GEMINI.id);
+        Assert.assertEquals("openrouter", ProviderType.OPENROUTER.id);
+        Assert.assertEquals("openai_compat", ProviderType.OPENAI_COMPAT.id);
+        Assert.assertEquals("openai", ProviderType.OPENAI.id);
+        Assert.assertEquals("anthropic", ProviderType.ANTHROPIC.id);
+        Assert.assertEquals("ollama", ProviderType.OLLAMA.id);
+        Assert.assertEquals(ProviderType.GEMINI, ProviderType.fromId(null));
+    }
+
+    @Test
+    public void testAuthorVerifiedMarks() {
+        Assert.assertTrue(ProviderType.GEMINI.authorVerified);
+        Assert.assertTrue(ProviderType.OPENROUTER.authorVerified);
+        Assert.assertTrue(ProviderType.OPENAI_COMPAT.authorVerified);
+        Assert.assertFalse(ProviderType.OPENAI.authorVerified);
+        Assert.assertFalse(ProviderType.ANTHROPIC.authorVerified);
+        Assert.assertFalse(ProviderType.OLLAMA.authorVerified);
+
+        String saved = I18n.getLanguageMode();
+        try {
+            I18n.setLanguageMode(I18n.LANG_EN);
+            Assert.assertEquals("Google Gemini", ProviderLabels.plainLabel(ProviderType.GEMINI));
+            Assert.assertEquals("OpenAI (Untested)", ProviderLabels.plainLabel(ProviderType.OPENAI));
+            Assert.assertTrue(ProviderLabels.untestedNoticeMessage(ProviderType.OLLAMA).contains("report"));
+            I18n.setLanguageMode(I18n.LANG_JA);
+            Assert.assertEquals("Anthropic Claude（未確認）", ProviderLabels.plainLabel(ProviderType.ANTHROPIC));
+            Assert.assertTrue(ProviderLabels.untestedNoticeMessage(ProviderType.OPENAI).contains("報告"));
+        } finally {
+            I18n.setLanguageMode(saved);
+        }
+    }
+
+    @Test
+    public void testErrorReportHasNoSecrets() {
+        String apiKey = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx1234";
+        String proxyToken = "my-proxy-token-9876";
+        String error = "HTTP 401: Invalid key " + apiKey
+                + " sent to https://user:pass@relay.example.net:8443/v1/chat?key=AIzaSyA1234567890abcdefghijk"
+                + " with Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                + " x-goog-api-key=AIzaSyZZZZZZZZZZZZZZZZZZZZZZZZZ X-Proxy-Token: " + proxyToken
+                + " password=hunter2";
+        String report = ErrorReport.build("0.1.0 (1)", "4.4.2", 19, "Acme Phone",
+                "OpenAI", "gpt-5.2", ErrorReport.MODE_PROXY, 401, error, apiKey, proxyToken);
+
+        String[] mustNotAppear = {
+                apiKey, proxyToken, "AbCdEfGhIjKlMnOp", "user:pass", "AIzaSy", "eyJhbGci",
+                "hunter2", "/v1/chat", "key=AIza",
+        };
+        for (String secret : mustNotAppear) {
+            Assert.assertFalse("report leaks " + secret + ": " + report, report.contains(secret));
+        }
+        Assert.assertTrue(report.contains("App: 0.1.0 (1)"));
+        Assert.assertTrue(report.contains("Android: 4.4.2 (API 19)"));
+        Assert.assertTrue(report.contains("Device: Acme Phone"));
+        Assert.assertTrue(report.contains("Provider: OpenAI"));
+        Assert.assertTrue(report.contains("Model: gpt-5.2"));
+        Assert.assertTrue(report.contains("Connection: proxy"));
+        Assert.assertTrue(report.contains("HTTP status: 401"));
+        Assert.assertTrue(report.contains("https://relay.example.net:8443/"));
+        Assert.assertTrue(report.contains("Invalid key"));
+
+        // No status / unknown route still produces a complete report
+        String minimal = ErrorReport.build(null, "2.3.6", 10, null, "Google Gemini",
+                "gemini-3.8-flash", ErrorReport.MODE_UNKNOWN, 0, "Connection reset");
+        Assert.assertTrue(minimal.contains("HTTP status: -"));
+        Assert.assertTrue(minimal.contains("Connection: unknown"));
+        Assert.assertTrue(minimal.contains("Error: Connection reset"));
+
+        // Very long errors are cut off
+        StringBuilder longErr = new StringBuilder();
+        for (int i = 0; i < 1000; i++) {
+            longErr.append("err. ");
+        }
+        Assert.assertTrue(ErrorReport.sanitize(longErr.toString()).length() <= 1501);
+
+        // No report URL yet: the UI offers only "copy"
+        Assert.assertEquals("", ErrorReport.REPORT_URL);
+        Assert.assertFalse(ErrorReport.hasReportUrl());
     }
 
     private static void writeChunk(OutputStream out, byte[] data, int off, int len) throws IOException {
