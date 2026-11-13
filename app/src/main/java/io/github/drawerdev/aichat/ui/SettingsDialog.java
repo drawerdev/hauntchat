@@ -3,6 +3,8 @@ package io.github.drawerdev.aichat.ui;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -22,11 +24,14 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.drawerdev.aichat.BuildConfig;
+import io.github.drawerdev.aichat.R;
 import io.github.drawerdev.aichat.model.ProviderType;
 import io.github.drawerdev.aichat.model.ProxyMode;
 import io.github.drawerdev.aichat.net.LlmDispatcher;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
 import io.github.drawerdev.aichat.util.I18n;
+import io.github.drawerdev.aichat.util.LocalizedText;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -42,6 +47,8 @@ public class SettingsDialog {
         void onExportJsonRequested();
         void onImportJsonRequested();
         void onExportMarkdownRequested();
+        /** Copies the error report (latest failed reply in the open chat, if any) to the clipboard. */
+        void onCopyErrorReportRequested();
     }
 
     private final Context context;
@@ -283,6 +290,7 @@ public class SettingsDialog {
         buildProxySection(body);
         buildPasscodeSection(body);
         buildDataSection(body);
+        buildAboutSection(body);
 
         bodyScroll.addView(body);
         rootContainer.addView(bodyScroll);
@@ -861,6 +869,149 @@ public class SettingsDialog {
                 false));
 
         parent.addView(card);
+    }
+
+    /**
+     * The "About" screen shared by all drawerdev apps (same order and headings). Kept at the
+     * bottom of Settings. No links: the official site is shown as text and a QR code.
+     */
+    private void buildAboutSection(LinearLayout parent) {
+        // Read every string first: below API 17 LocalizedText briefly changes the shared assets.
+        String title, version, by, tagline, officialTitle, officialSite, officialNote,
+                thisAppTitle, thisAppBody, thisAppVoice, reportTitle, reportCopy, reportWhere,
+                reportUrl, otherTitle, otherMataoto, otherMataotoLite, otherKurakagi,
+                licenseTitle, licenseBody, bundledTitle, bundledBody, appName;
+        LocalizedText t = LocalizedText.open(context);
+        try {
+            appName = t.get(R.string.app_name);
+            title = t.get(R.string.about_title);
+            version = t.get(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE);
+            by = t.get(R.string.about_by);
+            tagline = t.get(R.string.about_tagline);
+            officialTitle = t.get(R.string.about_official_title);
+            officialSite = t.get(R.string.about_official_site);
+            officialNote = t.get(R.string.about_official_note);
+            thisAppTitle = t.get(R.string.about_this_app_title);
+            thisAppBody = t.get(R.string.about_this_app_body);
+            thisAppVoice = t.get(R.string.about_this_app_voice);
+            reportTitle = t.get(R.string.about_report_title);
+            reportCopy = t.get(R.string.about_report_copy);
+            reportWhere = t.get(R.string.about_report_where);
+            reportUrl = t.get(R.string.about_report_url);
+            otherTitle = t.get(R.string.about_other_apps_title);
+            otherMataoto = t.get(R.string.about_other_mataoto);
+            otherMataotoLite = t.get(R.string.about_other_mataoto_lite);
+            otherKurakagi = t.get(R.string.about_other_kurakagi);
+            licenseTitle = t.get(R.string.about_license_title);
+            licenseBody = t.get(R.string.about_license_body);
+            bundledTitle = t.get(R.string.about_license_bundled_title);
+            bundledBody = t.get(R.string.about_license_bundled_body);
+        } finally {
+            t.close();
+        }
+
+        parent.addView(createSectionHeader(title));
+        LinearLayout card = createSectionCard();
+
+        // App name and version
+        TextView name = createAboutText(appName, 16, true, theme.text);
+        card.addView(name);
+        card.addView(createAboutText(version, 12, false, theme.subText));
+
+        // by drawerdev
+        TextView byTv = createAboutText(by, 13, true, theme.text);
+        ((LinearLayout.LayoutParams) byTv.getLayoutParams()).topMargin = ThemeTokens.dp(context, 8);
+        card.addView(byTv);
+        card.addView(createAboutText(tagline, 12, false, theme.subText));
+
+        // Official download: text and QR (not a link)
+        card.addView(createAboutHeading(officialTitle));
+        card.addView(createAboutText(officialSite, 14, true, theme.text));
+        card.addView(createSiteQrView());
+        card.addView(createAboutText(officialNote, 12, false, theme.subText));
+
+        // About this app
+        card.addView(createAboutHeading(thisAppTitle));
+        card.addView(createAboutText(thisAppBody, 13, false, theme.text));
+        card.addView(createAboutText(thisAppVoice, 12, false, theme.subText));
+
+        // Report a problem
+        card.addView(createAboutHeading(reportTitle));
+        TextView copyBtn = createActionButtonRow(reportCopy, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (listener != null) {
+                    listener.onCopyErrorReportRequested();
+                }
+            }
+        }, true);
+        card.addView(copyBtn);
+        card.addView(createAboutText(reportWhere, 12, false, theme.subText));
+        card.addView(createAboutText(reportUrl, 12, false, theme.text));
+
+        // Other apps
+        card.addView(createAboutHeading(otherTitle));
+        card.addView(createAboutText(otherMataoto, 13, false, theme.text));
+        card.addView(createAboutText(otherMataotoLite, 13, false, theme.text));
+        card.addView(createAboutText(otherKurakagi, 13, false, theme.text));
+
+        // License
+        card.addView(createAboutHeading(licenseTitle));
+        card.addView(createAboutText(licenseBody, 13, false, theme.text));
+        TextView bundledHead = createAboutText(bundledTitle, 12, true, theme.subText);
+        ((LinearLayout.LayoutParams) bundledHead.getLayoutParams()).topMargin = ThemeTokens.dp(context, 6);
+        card.addView(bundledHead);
+        card.addView(createAboutText(bundledBody, 12, false, theme.subText));
+
+        parent.addView(card);
+    }
+
+    private TextView createAboutHeading(String text) {
+        TextView tv = createAboutText(text, 12, true, theme.subText);
+        ((LinearLayout.LayoutParams) tv.getLayoutParams()).topMargin = ThemeTokens.dp(context, 14);
+        ((LinearLayout.LayoutParams) tv.getLayoutParams()).bottomMargin = ThemeTokens.dp(context, 4);
+        return tv;
+    }
+
+    private TextView createAboutText(String text, int sizeSp, boolean bold, int color) {
+        TextView tv = new TextView(context);
+        tv.setText(text);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        if (bold) {
+            tv.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        }
+        tv.setTextColor(color);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return tv;
+    }
+
+    /**
+     * QR code for https://drawerdev.github.io/ (1 px per module, 4-module quiet zone included),
+     * scaled up by a whole number with no filtering so the modules stay sharp. Always on a white
+     * background so it scans in the dark theme too.
+     */
+    private View createSiteQrView() {
+        ImageView iv = new ImageView(context);
+        Bitmap src = BitmapFactory.decodeResource(context.getResources(), R.drawable.qr_drawerdev_site);
+        if (src != null) {
+            int target = ThemeTokens.dp(context, 140);
+            int scale = Math.max(1, target / src.getWidth());
+            Bitmap scaled = Bitmap.createScaledBitmap(
+                    src, src.getWidth() * scale, src.getHeight() * scale, false);
+            iv.setImageBitmap(scaled);
+            if (scaled != src) {
+                src.recycle();
+            }
+        }
+        iv.setBackgroundColor(Color.WHITE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ThemeTokens.dp(context, 6);
+        lp.bottomMargin = ThemeTokens.dp(context, 6);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        iv.setLayoutParams(lp);
+        return iv;
     }
 
     private void handlePasscodeAction() {

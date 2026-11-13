@@ -1,4 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HauntChat</string>
+
+    <!-- About screen (bottom of Settings). Same order and headings in every drawerdev app. -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_by">by drawerdev</string>
+    <string name="about_tagline">Apps for old Android phones</string>
+
+    <string name="about_official_title">Official download</string>
+    <string name="about_official_site">drawerdev.github.io</string>
+    <string name="about_official_note">Copies installed from anywhere else may be fake.</string>
+
+    <string name="about_this_app_title">About this app</string>
+    <string name="about_this_app_body">Your conversations are sent only to the AI provider you choose (and to your relay, if you use one). No ads, no tracking.</string>
+    <string name="about_this_app_voice">Voice input and read-aloud use your device\'s own speech services.</string>
+
+    <string name="about_report_title">Report a problem</string>
+    <string name="about_report_copy">Copy error report</string>
+    <string name="about_report_copied">Error report copied (no API keys or chat content)</string>
+    <string name="about_report_where">Paste it into a new issue at:</string>
+    <string name="about_report_url">https://github.com/drawerdev/hauntchat/issues</string>
+    <string name="about_report_no_error">No failed reply in this chat. Reported from the About screen.</string>
+
+    <string name="about_other_apps_title">Other apps</string>
+    <string name="about_other_mataoto">Mataoto — a music player and home screen (Android 5.0 and later)</string>
+    <string name="about_other_mataoto_lite">Mataoto Lite — a lighter version of Mataoto (Android 2.1 and later)</string>
+    <string name="about_other_kurakagi">Kurakagi — offline two-step verification codes (Android 2.1 and later)</string>
+
+    <string name="about_license_title">License</string>
+    <string name="about_license_body">GPL-3.0-or-later. The source code is available on GitHub (github.com/drawerdev/hauntchat).</string>
+    <string name="about_license_bundled_title">Included material</string>
+    <string name="about_license_bundled_body">• Root CA certificates (ISRG, Google Trust Services, DigiCert, GlobalSign) — published by each certificate authority for use in trust stores.\nThe app uses no other libraries. The full notice is in the NOTICE file of the source code.</string>
 </resources>

@@ -1,4 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HauntChat</string>
+
+    <string name="about_title">情報</string>
+    <string name="about_version">版 %1$s（%2$d）</string>
+    <string name="about_by">by drawerdev</string>
+    <string name="about_tagline">古い Android のためのアプリを作っています</string>
+
+    <string name="about_official_title">公式の入手先</string>
+    <string name="about_official_site">drawerdev.github.io</string>
+    <string name="about_official_note">ここ以外から入れたものは偽物の可能性があります。</string>
+
+    <string name="about_this_app_title">このアプリについて</string>
+    <string name="about_this_app_body">会話は、選んだ会社（と、使っていれば中継）にだけ送ります。広告・追跡なし。</string>
+    <string name="about_this_app_voice">音声入力と読み上げは、端末の音声の機能を使います。</string>
+
+    <string name="about_report_title">問題の報告</string>
+    <string name="about_report_copy">エラー報告をコピー</string>
+    <string name="about_report_copied">報告用の情報をコピーしました（API キーや会話の中身は含みません）</string>
+    <string name="about_report_where">次の場所に新しい issue を作って貼り付けてください:</string>
+    <string name="about_report_url">https://github.com/drawerdev/hauntchat/issues</string>
+    <string name="about_report_no_error">この会話に失敗した返事はありません。情報の画面から報告しています。</string>
+
+    <string name="about_other_apps_title">ほかのアプリ</string>
+    <string name="about_other_mataoto">Mataoto — 音楽プレイヤー兼ホーム（Android 5.0 以上）</string>
+    <string name="about_other_mataoto_lite">Mataoto Lite — Mataoto の軽量版（Android 2.1 以上）</string>
+    <string name="about_other_kurakagi">Kurakagi — オフラインの 2 段階認証（Android 2.1 以上）</string>
+
+    <string name="about_license_title">ライセンス</string>
+    <string name="about_license_body">GPL-3.0-or-later。ソースは GitHub（github.com/drawerdev/hauntchat）から入手できます。</string>
+    <string name="about_license_bundled_title">同梱しているもの</string>
+    <string name="about_license_bundled_body">• ルート CA 証明書（ISRG、Google Trust Services、DigiCert、GlobalSign）— 各認証局が信頼ストアでの利用のために公開しているもの。\nほかのライブラリは使っていません。全文はソースの NOTICE ファイルにあります。</string>
 </resources>

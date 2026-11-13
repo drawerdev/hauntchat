@@ -1,0 +1,5 @@
+最初の版。
+
+* 自分の API キーで、Google Gemini・OpenRouter・OpenAI 互換・OpenAI・Anthropic Claude・Ollama と会話。
+* Android 2.3〜16 を 1 本の APK で。2.3〜4.4 は同梱の PC の中継を使えます。
+* コピーできるエラー報告、会社の「未確認」の印、設定の「情報」の画面。

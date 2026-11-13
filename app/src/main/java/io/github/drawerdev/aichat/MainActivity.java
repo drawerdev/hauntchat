@@ -65,6 +65,7 @@ import io.github.drawerdev.aichat.ui.SlidePanelContainer;
 import io.github.drawerdev.aichat.ui.SystemPromptDialog;
 import io.github.drawerdev.aichat.ui.ThemeTokens;
 import io.github.drawerdev.aichat.util.I18n;
+import io.github.drawerdev.aichat.util.LocalizedText;
 import io.github.drawerdev.aichat.voice.VoiceHelper;
 
 import java.io.File;
@@ -1748,8 +1749,58 @@ public class MainActivity extends Activity {
                     public void onExportMarkdownRequested() {
                         startExportMarkdown();
                     }
+
+                    @Override
+                    public void onCopyErrorReportRequested() {
+                        copyErrorReportFromAbout();
+                    }
                 });
         dialog.show();
+    }
+
+    /**
+     * "Copy error report" on the About screen: the latest failed reply in the open chat, or,
+     * when there is none, the same report without an error. Never includes keys or chat content.
+     */
+    private void copyErrorReportFromAbout() {
+        ChatMessage lastError = null;
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            ChatMessage m = messages.get(i);
+            if (m != null && m.isError) {
+                lastError = m;
+                break;
+            }
+        }
+        String noError;
+        String copied;
+        LocalizedText t = LocalizedText.open(this);
+        try {
+            noError = t.get(R.string.about_report_no_error);
+            copied = t.get(R.string.about_report_copied);
+        } finally {
+            t.close();
+        }
+        String report;
+        if (lastError != null) {
+            report = buildErrorReport(lastError);
+        } else {
+            String providerId = currentThread != null ? currentThread.providerId : activeProviderId;
+            ProviderType provider = ProviderType.fromId(providerId);
+            report = ErrorReport.build(
+                    BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")",
+                    Build.VERSION.RELEASE,
+                    Build.VERSION.SDK_INT,
+                    Build.MANUFACTURER + " " + Build.MODEL,
+                    provider.displayName,
+                    currentThread != null ? currentThread.modelId : null,
+                    ErrorReport.MODE_UNKNOWN,
+                    0,
+                    noError,
+                    prefs.getApiKey(provider.id),
+                    prefs.getProxyToken());
+        }
+        ClipboardHelper.copyText(this, report);
+        Toast.makeText(this, copied, Toast.LENGTH_LONG).show();
     }
 
     private void showAttachMenu() {

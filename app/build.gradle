@@ -78,7 +78,14 @@ android {
     }
 
     lint {
-        abortOnError false
+        // Only NewApi stops the build: an API newer than minSdk used without a compat/ApiNN
+        // wrapper would crash on old phones. Other checks are reported but do not fail.
+        abortOnError true
+        error 'NewApi'
+        // Back on API 33+ goes through compat/Api33BackWrapper (OnBackInvokedCallback);
+        // onBackPressed() is only the path for older versions.
+        warning 'GestureBackNavigation'
+        warningsAsErrors false
     }
 
     testOptions {
