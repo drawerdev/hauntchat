@@ -1,0 +1,607 @@
+package com.aichat.universal;
+
+import com.aichat.universal.markdown.NativeMarkdownRenderer;
+import com.aichat.universal.model.ChatMessage;
+import com.aichat.universal.model.ModelInfo;
+import com.aichat.universal.model.ProviderType;
+import com.aichat.universal.net.GeminiAdapter;
+import com.aichat.universal.net.LlmDispatcher;
+import com.aichat.universal.net.ProviderAdapter;
+import com.aichat.universal.net.RawHttpClient;
+import com.aichat.universal.security.SecurePrefManager;
+import com.aichat.universal.util.I18n;
+
+import org.json.JSONObject;
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class CoreUnitTest {
+
+    @Test
+    public void testNonLocalCleartextHttpBlocked() {
+        RawHttpClient client = new RawHttpClient(null);
+        try {
+            client.executeJsonRequest("GET", "http://api.openai.com/v1/models",
+                    Collections.<String, String>emptyMap(), null);
+            Assert.fail("Expected non-local cleartext HTTP to be rejected");
+        } catch (IOException expected) {
+            Assert.assertTrue(expected.getMessage() != null && expected.getMessage().length() > 0);
+        }
+    }
+
+    @Test
+    public void testChunkedSseWithSplitUtf8MultibyteAndEvents() throws Exception {
+        final ServerSocket server = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"));
+        final int port = server.getLocalPort();
+
+        Thread serverThread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Socket clientSock = null;
+                try {
+                    clientSock = server.accept();
+                    InputStream in = clientSock.getInputStream();
+                    byte[] reqBuf = new byte[1024];
+                    in.read(reqBuf);
+
+                    OutputStream out = clientSock.getOutputStream();
+                    String headers = "HTTP/1.1 200 OK\r\n"
+                            + "Content-Type: text/event-stream; charset=utf-8\r\n"
+                            + "Transfer-Encoding: chunked\r\n"
+                            + "Connection: close\r\n\r\n";
+                    out.write(headers.getBytes("UTF-8"));
+                    out.flush();
+
+                    // Mix keepalive comment, CRLF, event: line, and split UTF-8 multi-byte chars across chunks
+                    String ssePayload = ": keepalive\r\n"
+                            + "event: content_block_delta\r\n"
+                            + "data: {\"text\":\"こんにちは世界🚀\"}\r\n\r\n"
+                            + "data: [DONE]\n\n";
+                    byte[] payloadBytes = ssePayload.getBytes("UTF-8");
+
+                    // Intentionally split right inside the multi-byte UTF-8 sequence
+                    int split1 = 42;
+                    int split2 = 50;
+                    writeChunk(out, payloadBytes, 0, split1);
+                    Thread.sleep(20);
+                    writeChunk(out, payloadBytes, split1, split2 - split1);
+                    Thread.sleep(20);
+                    writeChunk(out, payloadBytes, split2, payloadBytes.length - split2);
+                    out.write("0\r\n\r\n".getBytes("UTF-8"));
+                    out.flush();
+                } catch (Exception ignored) {
+                } finally {
+                    try {
+                        if (clientSock != null) {
+                            clientSock.close();
+                        }
+                    } catch (IOException ignored) {
+                    }
+                    try {
+                        server.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+        });
+        serverThread.start();
+
+        RawHttpClient client = new RawHttpClient(null);
+        final List<String> events = new ArrayList<String>();
+        final List<String> dataList = new ArrayList<String>();
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicBoolean completed = new AtomicBoolean(false);
+
+        client.executeSseRequest(
+                "POST",
+                "http://127.0.0.1:" + port + "/v1/chat",
+                Collections.<String, String>emptyMap(),
+                "{\"hello\":true}",
+                new RawHttpClient.SseListener() {
+                    @Override
+                    public void onEvent(String event, String data) {
+                        events.add(event);
+                        dataList.add(data);
+                    }
+
+                    @Override
+                    public void onComplete() {
+                        completed.set(true);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(int statusCode, String body, Exception e) {
+                        latch.countDown();
+                    }
+                },
+                new RawHttpClient.CancelToken());
+
+        Assert.assertTrue("SSE stream should complete", latch.await(5, TimeUnit.SECONDS));
+        Assert.assertTrue(completed.get());
+        Assert.assertEquals(2, dataList.size());
+        Assert.assertEquals("content_block_delta", events.get(0));
+        Assert.assertEquals("{\"text\":\"こんにちは世界🚀\"}", dataList.get(0));
+        Assert.assertEquals("[DONE]", dataList.get(1));
+    }
+
+    @Test
+    public void testHttpErrorResponsePreservesBodyAndStatus() throws Exception {
+        final ServerSocket server = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"));
+        final int port = server.getLocalPort();
+
+        Thread serverThread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Socket sock = null;
+                try {
+                    sock = server.accept();
+                    sock.getInputStream().read(new byte[512]);
+                    String jsonErr = "{\"error\":{\"message\":\"Invalid API key\"}}";
+                    byte[] body = jsonErr.getBytes("UTF-8");
+                    String resp = "HTTP/1.1 401 Unauthorized\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + body.length + "\r\n"
+                            + "Connection: close\r\n\r\n";
+                    OutputStream out = sock.getOutputStream();
+                    out.write(resp.getBytes("UTF-8"));
+                    out.write(body);
+                    out.flush();
+                } catch (Exception ignored) {
+                } finally {
+                    try {
+                        if (sock != null) sock.close();
+                    } catch (IOException ignored) {
+                    }
+                    try {
+                        server.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+        });
+        serverThread.start();
+
+        RawHttpClient client = new RawHttpClient(null);
+        final AtomicInteger statusOut = new AtomicInteger(0);
+        final String[] bodyOut = new String[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+
+        client.executeSseRequest(
+                "POST",
+                "http://127.0.0.1:" + port + "/v1/chat",
+                Collections.<String, String>emptyMap(),
+                "{}",
+                new RawHttpClient.SseListener() {
+                    @Override
+                    public void onEvent(String event, String data) {}
+
+                    @Override
+                    public void onComplete() {
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(int statusCode, String body, Exception e) {
+                        statusOut.set(statusCode);
+                        bodyOut[0] = body;
+                        latch.countDown();
+                    }
+                },
+                new RawHttpClient.CancelToken());
+
+        Assert.assertTrue(latch.await(5, TimeUnit.SECONDS));
+        Assert.assertEquals(401, statusOut.get());
+        Assert.assertTrue(bodyOut[0] != null && bodyOut[0].contains("Invalid API key"));
+    }
+
+    @Test
+    public void testMarkdownPlainTextForTts() {
+        String md = "# タイトル\n\nこれは**重要**な`コード`と[リンク](https://example.com)です。\n"
+                + "```java\nSystem.out.println(\"hi\");\n```\n"
+                + "> 引用テスト";
+        try {
+            I18n.setLanguageMode(I18n.LANG_JA);
+            String ttsJa = NativeMarkdownRenderer.toPlainTextForTts(md);
+            Assert.assertFalse(ttsJa.contains("**"));
+            Assert.assertFalse(ttsJa.contains("```"));
+            Assert.assertFalse(ttsJa.contains("https://example.com"));
+            Assert.assertTrue(ttsJa.contains("コード省略"));
+            Assert.assertTrue(ttsJa.contains("重要"));
+            Assert.assertTrue(ttsJa.contains("リンク"));
+            Assert.assertTrue(ttsJa.contains("引用テスト"));
+
+            I18n.setLanguageMode(I18n.LANG_EN);
+            String ttsEn = NativeMarkdownRenderer.toPlainTextForTts(md);
+            Assert.assertTrue(ttsEn.contains("Code omitted"));
+            Assert.assertFalse(ttsEn.contains("コード省略"));
+        } finally {
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
+
+    @Test
+    public void testEmptyGzipErrorPreservesStatusCode() throws Exception {
+        final ServerSocket server = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"));
+        final int port = server.getLocalPort();
+
+        Thread serverThread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Socket sock = null;
+                try {
+                    sock = server.accept();
+                    sock.getInputStream().read(new byte[512]);
+                    String resp = "HTTP/1.1 429 Too Many Requests\r\n"
+                            + "Content-Encoding: gzip\r\n"
+                            + "Content-Length: 0\r\n"
+                            + "Connection: close\r\n\r\n";
+                    OutputStream out = sock.getOutputStream();
+                    out.write(resp.getBytes("UTF-8"));
+                    out.flush();
+                } catch (Exception ignored) {
+                } finally {
+                    try {
+                        if (sock != null) sock.close();
+                    } catch (IOException ignored) {
+                    }
+                    try {
+                        server.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+        });
+        serverThread.start();
+
+        RawHttpClient client = new RawHttpClient(null);
+        RawHttpClient.HttpResponse response = client.executeJsonRequest(
+                "GET",
+                "http://127.0.0.1:" + port + "/v1/models",
+                Collections.<String, String>emptyMap(),
+                null);
+        Assert.assertEquals(429, response.statusCode);
+        Assert.assertEquals("", response.body);
+    }
+
+    @Test
+    public void testBuiltInModelsAndProviderTypes() {
+        for (ProviderType pt : ProviderType.values()) {
+            Assert.assertEquals(pt, ProviderType.fromId(pt.id));
+            List<ModelInfo> models = LlmDispatcher.getBuiltInModels(pt);
+            Assert.assertNotNull(models);
+            Assert.assertTrue("Built-in models should be empty for " + pt.id, models.isEmpty());
+        }
+    }
+
+    @Test
+    public void testSavedModelsJsonRoundTrip() {
+        List<ModelInfo> input = new ArrayList<ModelInfo>();
+        input.add(new ModelInfo("gemini-2.5-pro", "Gemini 2.5 Pro", ProviderType.GEMINI.id, true, true));
+        input.add(new ModelInfo("gpt-4o-mini", "GPT-4o Mini", ProviderType.GEMINI.id, true, false));
+        input.add(new ModelInfo("llama3.2", "Llama 3.2", ProviderType.GEMINI.id, false, false));
+
+        String json = SecurePrefManager.serializeModelsJson(input);
+        Assert.assertNotNull(json);
+
+        List<ModelInfo> restored = SecurePrefManager.deserializeModelsJson(ProviderType.GEMINI.id, json);
+        Assert.assertEquals(3, restored.size());
+
+        Assert.assertEquals("gemini-2.5-pro", restored.get(0).id);
+        Assert.assertEquals("Gemini 2.5 Pro", restored.get(0).displayName);
+        Assert.assertEquals(ProviderType.GEMINI.id, restored.get(0).providerId);
+        Assert.assertTrue(restored.get(0).supportsVision);
+        Assert.assertTrue(restored.get(0).supportsThinking);
+
+        Assert.assertEquals("gpt-4o-mini", restored.get(1).id);
+        Assert.assertEquals("GPT-4o Mini", restored.get(1).displayName);
+        Assert.assertTrue(restored.get(1).supportsVision);
+        Assert.assertFalse(restored.get(1).supportsThinking);
+
+        Assert.assertEquals("llama3.2", restored.get(2).id);
+        Assert.assertEquals("Llama 3.2", restored.get(2).displayName);
+        Assert.assertFalse(restored.get(2).supportsVision);
+        Assert.assertFalse(restored.get(2).supportsThinking);
+    }
+
+    @Test
+    public void testI18nLanguageSwitching() {
+        Locale origLocale = Locale.getDefault();
+        try {
+            I18n.setLanguageMode(I18n.LANG_EN);
+            Assert.assertEquals(I18n.LANG_EN, I18n.getLanguageMode());
+            Assert.assertFalse(I18n.isJapanese());
+            Assert.assertEquals("Hello", I18n.tr("Hello", "こんにちは"));
+            Assert.assertEquals(Locale.US, I18n.getSpeechLocale());
+
+            I18n.setLanguageMode(I18n.LANG_JA);
+            Assert.assertEquals(I18n.LANG_JA, I18n.getLanguageMode());
+            Assert.assertTrue(I18n.isJapanese());
+            Assert.assertEquals("こんにちは", I18n.tr("Hello", "こんにちは"));
+            Assert.assertEquals(Locale.JAPAN, I18n.getSpeechLocale());
+
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+            Assert.assertEquals(I18n.LANG_AUTO, I18n.getLanguageMode());
+            Locale.setDefault(Locale.JAPAN);
+            Assert.assertTrue(I18n.isJapanese());
+            Locale.setDefault(Locale.US);
+            Assert.assertFalse(I18n.isJapanese());
+        } finally {
+            Locale.setDefault(origLocale);
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
+
+    @Test
+    public void testStreamCallbackOnStatus() {
+        Assert.assertEquals(1, LlmDispatcher.STATUS_CONNECTING);
+        Assert.assertEquals(2, LlmDispatcher.STATUS_RETRYING);
+        final List<String> statuses = new ArrayList<String>();
+        LlmDispatcher.StreamCallback cb = new LlmDispatcher.StreamCallback() {
+            @Override
+            public void onStatus(int status, int attempt, int maxRetries, int httpStatus) {
+                statuses.add(status + ":" + attempt + "/" + maxRetries + ":" + httpStatus);
+            }
+
+            @Override
+            public void onThinkingDelta(String delta) {}
+
+            @Override
+            public void onContentDelta(String delta) {}
+
+            @Override
+            public void onComplete() {}
+
+            @Override
+            public void onError(String message, boolean partialPreserved) {}
+        };
+        cb.onStatus(LlmDispatcher.STATUS_CONNECTING, 0, 2, 0);
+        cb.onStatus(LlmDispatcher.STATUS_RETRYING, 1, 2, 503);
+        Assert.assertEquals(2, statuses.size());
+        Assert.assertEquals("1:0/2:0", statuses.get(0));
+        Assert.assertEquals("2:1/2:503", statuses.get(1));
+    }
+
+    @Test
+    public void testNormalizeChatFontSizeSp() {
+        Assert.assertEquals(SecurePrefManager.DEFAULT_CHAT_FONT_SIZE_SP, SecurePrefManager.normalizeChatFontSizeSp(0));
+        Assert.assertEquals(SecurePrefManager.DEFAULT_CHAT_FONT_SIZE_SP, SecurePrefManager.normalizeChatFontSizeSp(8));
+        Assert.assertEquals(13, SecurePrefManager.normalizeChatFontSizeSp(13));
+        Assert.assertEquals(15, SecurePrefManager.normalizeChatFontSizeSp(15));
+        Assert.assertEquals(18, SecurePrefManager.normalizeChatFontSizeSp(18));
+        Assert.assertEquals(21, SecurePrefManager.normalizeChatFontSizeSp(21));
+        Assert.assertEquals(26, SecurePrefManager.normalizeChatFontSizeSp(40));
+    }
+
+    // ---- Model handling: Claude thinking / max_tokens / capabilities, Gemini default, OpenAI names ----
+
+    private static JSONObject claudeBody(String modelId, boolean stream) throws Exception {
+        List<ChatMessage> history = new ArrayList<ChatMessage>();
+        history.add(new ChatMessage(1L, ChatMessage.ROLE_USER, "hello", modelId, 0L));
+        String body = ProviderAdapter.forProvider(ProviderType.ANTHROPIC)
+                .buildChatBody(history, "sys", modelId, stream);
+        return new JSONObject(body);
+    }
+
+    private static void assertAdaptive(String modelId) throws Exception {
+        JSONObject body = claudeBody(modelId, true);
+        JSONObject thinking = body.optJSONObject("thinking");
+        Assert.assertNotNull("thinking missing for " + modelId, thinking);
+        Assert.assertEquals(modelId, "adaptive", thinking.getString("type"));
+        Assert.assertEquals(modelId, "summarized", thinking.getString("display"));
+        Assert.assertFalse("budget_tokens must not be sent to " + modelId, thinking.has("budget_tokens"));
+        Assert.assertEquals(modelId, 32000, body.getInt("max_tokens"));
+    }
+
+    private static void assertBudget(String modelId) throws Exception {
+        JSONObject body = claudeBody(modelId, true);
+        JSONObject thinking = body.optJSONObject("thinking");
+        Assert.assertNotNull("thinking missing for " + modelId, thinking);
+        Assert.assertEquals(modelId, "enabled", thinking.getString("type"));
+        int budget = thinking.getInt("budget_tokens");
+        Assert.assertTrue(modelId, budget >= 1024 && budget < body.getInt("max_tokens"));
+        Assert.assertFalse(modelId, thinking.has("display"));
+    }
+
+    @Test
+    public void testClaudeAdaptiveThinkingForCurrentModels() throws Exception {
+        String[] adaptive = {
+                "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+                "claude-opus-5", "claude-sonnet-5",
+                "claude-fable-5", "claude-fable-5-1", "claude-fable-5-2", "claude-mythos-5-2",
+                "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6",
+                // unknown future names lean towards the current API
+                "claude-opus-6", "claude-newmodel",
+        };
+        for (String id : adaptive) {
+            assertAdaptive(id);
+        }
+    }
+
+    @Test
+    public void testClaudeBudgetThinkingOnlyForLegacyModels() throws Exception {
+        String[] budget = {
+                "claude-haiku-4-5", "claude-haiku-4-5-20251001",
+                "claude-sonnet-4-5-20250929", "claude-opus-4-5-20251101",
+                "claude-opus-4-1-20250805", "claude-sonnet-4-20250514", "claude-opus-4-20250514",
+                "claude-3-7-sonnet-20250219", "claude-3-7-sonnet-latest",
+        };
+        for (String id : budget) {
+            assertBudget(id);
+        }
+        Assert.assertEquals(32000, claudeBody("claude-haiku-4-5", true).getInt("max_tokens"));
+    }
+
+    @Test
+    public void testClaudeNoThinkingAndLowerCapForClaude3() throws Exception {
+        JSONObject haiku3 = claudeBody("claude-3-haiku-20240307", true);
+        Assert.assertFalse(haiku3.has("thinking"));
+        Assert.assertEquals(4096, haiku3.getInt("max_tokens"));
+        JSONObject haiku35 = claudeBody("claude-3-5-haiku-20241022", true);
+        Assert.assertFalse(haiku35.has("thinking"));
+        Assert.assertEquals(8192, haiku35.getInt("max_tokens"));
+    }
+
+    @Test
+    public void testClaudeNonStreamUsesSmallerCap() throws Exception {
+        JSONObject body = claudeBody("claude-opus-5-5", false);
+        Assert.assertEquals(16000, body.getInt("max_tokens"));
+        Assert.assertFalse(body.getBoolean("stream"));
+        Assert.assertEquals("sys", body.getString("system"));
+    }
+
+    @Test
+    public void testClaudeEmptyThinkingDeltaIsHarmless() {
+        ProviderAdapter adapter = ProviderAdapter.forProvider(ProviderType.ANTHROPIC);
+        // display "omitted" streams a thinking_delta with an empty string, then a signature_delta.
+        ProviderAdapter.ParseResult empty = adapter.parseStreamEvent("content_block_delta",
+                "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"\"}}");
+        Assert.assertNull(empty.errorMessage);
+        Assert.assertFalse(empty.done);
+        Assert.assertTrue(empty.thinkingDelta == null || empty.thinkingDelta.length() == 0);
+        Assert.assertNull(empty.textDelta);
+        ProviderAdapter.ParseResult sig = adapter.parseStreamEvent("content_block_delta",
+                "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"abc\"}}");
+        Assert.assertNull(sig.textDelta);
+        Assert.assertNull(sig.thinkingDelta);
+        Assert.assertNull(sig.errorMessage);
+        ProviderAdapter.ParseResult start = adapter.parseStreamEvent("content_block_start",
+                "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}");
+        Assert.assertNull(start.textDelta);
+        Assert.assertNull(start.thinkingDelta);
+        ProviderAdapter.ParseResult text = adapter.parseStreamEvent("content_block_delta",
+                "{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}");
+        Assert.assertEquals("Hi", text.textDelta);
+        // Non-streamed responses with an empty thinking block still return only the text.
+        Assert.assertEquals("Answer", adapter.parseNonStreamResponse(
+                "{\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"x\"},"
+                        + "{\"type\":\"text\",\"text\":\"Answer\"}]}"));
+    }
+
+    @Test
+    public void testClaudeModelsUseCapabilities() {
+        ProviderAdapter adapter = ProviderAdapter.forProvider(ProviderType.ANTHROPIC);
+        Assert.assertTrue(adapter.buildModelsUrl(null).endsWith("/v1/models?limit=1000"));
+        String json = "{\"data\":["
+                + "{\"type\":\"model\",\"id\":\"claude-opus-5-5\",\"display_name\":\"Claude Opus 5.5\","
+                + "\"capabilities\":{\"image_input\":{\"supported\":true},"
+                + "\"thinking\":{\"supported\":true,\"types\":{\"adaptive\":{\"supported\":true},\"enabled\":{\"supported\":false}}}}},"
+                // capabilities say no images: trust it over the name
+                + "{\"type\":\"model\",\"id\":\"claude-sonnet-5-5\",\"display_name\":\"Claude Sonnet 5.5\","
+                + "\"capabilities\":{\"image_input\":{\"supported\":false},\"thinking\":{\"supported\":false}}},"
+                // no capabilities (older API / proxy): fall back to names, new ids count as capable
+                + "{\"type\":\"model\",\"id\":\"claude-haiku-5-5\",\"display_name\":\"Claude Haiku 5.5\",\"capabilities\":null},"
+                + "{\"type\":\"model\",\"id\":\"claude-3-5-haiku-20241022\",\"display_name\":\"Claude Haiku 3.5\"}"
+                + "]}";
+        List<ModelInfo> models = adapter.parseModelsResponse(json);
+        Assert.assertEquals(4, models.size());
+        Assert.assertEquals("Claude Opus 5.5", models.get(0).displayName);
+        Assert.assertTrue(models.get(0).supportsVision);
+        Assert.assertTrue(models.get(0).supportsThinking);
+        Assert.assertFalse(models.get(1).supportsVision);
+        Assert.assertFalse(models.get(1).supportsThinking);
+        Assert.assertTrue(models.get(2).supportsVision);
+        Assert.assertTrue(models.get(2).supportsThinking);
+        Assert.assertTrue(models.get(3).supportsVision);
+        Assert.assertFalse(models.get(3).supportsThinking);
+    }
+
+    @Test
+    public void testInferModelInfoForHandTypedIds() {
+        ProviderAdapter claude = ProviderAdapter.forProvider(ProviderType.ANTHROPIC);
+        Assert.assertTrue(claude.inferModelInfo("claude-opus-5-5").supportsVision);
+        Assert.assertTrue(claude.inferModelInfo("claude-sonnet-5-5").supportsVision);
+        Assert.assertTrue(claude.inferModelInfo("claude-haiku-5-5").supportsThinking);
+        Assert.assertTrue(claude.inferModelInfo("claude-fable-5-2").supportsVision);
+        Assert.assertFalse(claude.inferModelInfo("claude-2.1").supportsVision);
+
+        ProviderAdapter gemini = ProviderAdapter.forProvider(ProviderType.GEMINI);
+        Assert.assertTrue(gemini.inferModelInfo("gemini-3.8-flash").supportsVision);
+        Assert.assertTrue(gemini.inferModelInfo("gemini-3.8-flash").supportsThinking);
+        Assert.assertTrue(gemini.inferModelInfo("gemini-4-pro").supportsThinking);
+        Assert.assertTrue(gemini.inferModelInfo("gemini-flash-latest").supportsVision);
+        Assert.assertFalse(gemini.inferModelInfo("gemini-2.0-flash").supportsThinking);
+        Assert.assertFalse(gemini.inferModelInfo("gemini-embedding-001").supportsVision);
+
+        ProviderAdapter openai = ProviderAdapter.forProvider(ProviderType.OPENAI);
+        Assert.assertTrue(openai.inferModelInfo("gpt-5.2").supportsVision);
+        Assert.assertTrue(openai.inferModelInfo("gpt-6-mini").supportsVision);
+        Assert.assertTrue(openai.inferModelInfo("gpt-6-mini").supportsThinking);
+        Assert.assertTrue(openai.inferModelInfo("o5").supportsThinking);
+        Assert.assertTrue(openai.inferModelInfo("o4-mini").supportsVision);
+        Assert.assertFalse(openai.inferModelInfo("o3-mini").supportsVision);
+        Assert.assertFalse(openai.inferModelInfo("gpt-3.5-turbo").supportsVision);
+        Assert.assertFalse(openai.inferModelInfo("gpt-4-0613").supportsVision);
+        Assert.assertTrue(openai.inferModelInfo("gpt-4o-mini").supportsVision);
+    }
+
+    @Test
+    public void testGeminiDefaultAndModelsList() throws Exception {
+        Assert.assertEquals("gemini-3.8-flash", GeminiAdapter.DEFAULT_MODEL_ID);
+        ProviderAdapter gemini = ProviderAdapter.forProvider(ProviderType.GEMINI);
+        Assert.assertTrue(gemini.buildChatUrl(null, "", true)
+                .endsWith("/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse"));
+        Assert.assertTrue(gemini.buildChatUrl(null, null, false)
+                .endsWith("/v1beta/models/gemini-3.8-flash:generateContent"));
+        String json = "{\"models\":["
+                + "{\"name\":\"models/gemini-3.8-flash\",\"displayName\":\"Gemini 3.8 Flash\",\"thinking\":true,"
+                + "\"supportedGenerationMethods\":[\"generateContent\"]},"
+                + "{\"name\":\"models/gemini-9-ultra\",\"supportedGenerationMethods\":[\"generateContent\"]},"
+                + "{\"name\":\"models/gemini-2.0-flash\",\"thinking\":false,\"supportedGenerationMethods\":[\"generateContent\"]},"
+                + "{\"name\":\"models/gemini-embedding-001\",\"supportedGenerationMethods\":[\"embedContent\"]}"
+                + "]}";
+        List<ModelInfo> models = gemini.parseModelsResponse(json);
+        Assert.assertEquals(3, models.size());
+        Assert.assertEquals("gemini-3.8-flash", models.get(0).id);
+        Assert.assertTrue(models.get(0).supportsVision);
+        Assert.assertTrue(models.get(0).supportsThinking);
+        Assert.assertTrue(models.get(1).supportsVision);
+        Assert.assertTrue(models.get(1).supportsThinking);
+        Assert.assertTrue(models.get(2).supportsVision);
+        Assert.assertFalse(models.get(2).supportsThinking);
+    }
+
+    @Test
+    public void testOpenRouterMetadataIsAuthoritative() {
+        ProviderAdapter router = ProviderAdapter.forProvider(ProviderType.OPENROUTER);
+        String json = "{\"data\":["
+                + "{\"id\":\"anthropic/claude-opus-5.5\",\"name\":\"Claude Opus 5.5\","
+                + "\"architecture\":{\"input_modalities\":[\"text\",\"image\"]},"
+                + "\"supported_parameters\":[\"max_tokens\",\"reasoning\"]},"
+                + "{\"id\":\"vendor/gpt-5-text\",\"architecture\":{\"input_modalities\":[\"text\"]},"
+                + "\"supported_parameters\":[\"max_tokens\"]},"
+                + "{\"id\":\"vendor/claude-opus-6\"}"
+                + "]}";
+        List<ModelInfo> models = router.parseModelsResponse(json);
+        Assert.assertEquals(3, models.size());
+        Assert.assertTrue(models.get(0).supportsVision);
+        Assert.assertTrue(models.get(0).supportsThinking);
+        Assert.assertFalse(models.get(1).supportsVision);
+        Assert.assertFalse(models.get(1).supportsThinking);
+        Assert.assertTrue(models.get(2).supportsVision);
+        Assert.assertTrue(models.get(2).supportsThinking);
+    }
+
+    private static void writeChunk(OutputStream out, byte[] data, int off, int len) throws IOException {
+        String sizeHex = Integer.toHexString(len) + "\r\n";
+        out.write(sizeHex.getBytes("UTF-8"));
+        out.write(data, off, len);
+        out.write("\r\n".getBytes("UTF-8"));
+        out.flush();
+    }
+}

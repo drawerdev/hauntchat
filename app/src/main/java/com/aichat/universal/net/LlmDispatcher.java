@@ -1,0 +1,851 @@
+package com.aichat.universal.net;
+
+import android.content.Context;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+
+import com.aichat.universal.model.ChatMessage;
+import com.aichat.universal.model.ModelInfo;
+import com.aichat.universal.model.ProviderType;
+import com.aichat.universal.model.ProxyMode;
+import com.aichat.universal.security.SecurePrefManager;
+
+import java.io.IOException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.net.ssl.SSLException;
+
+/**
+ * Coordinates provider adapters, proxy/direct routing, retries,
+ * title generation, model discovery, and 50-80ms UI-throttled streaming callbacks.
+ */
+public final class LlmDispatcher {
+    private static final int MAX_RETRIES = 2;
+    private static final long INITIAL_BACKOFF_MS = 1000L;
+    private static final long UI_THROTTLE_MS = 64L;
+    private static final int TITLE_FALLBACK_MAX_CHARS = 25;
+
+    public static final int STATUS_CONNECTING = 1;
+    public static final int STATUS_RETRYING = 2;
+
+    public interface StreamCallback {
+        void onStatus(int status, int attempt, int maxRetries, int httpStatus);
+        void onThinkingDelta(String delta);
+        void onContentDelta(String delta);
+        void onComplete();
+        void onError(String message, boolean partialPreserved);
+    }
+
+    public interface ModelsCallback {
+        void onSuccess(List<ModelInfo> models);
+        void onError(String message);
+    }
+
+    public interface HealthCallback {
+        void onResult(boolean ok, String detail);
+    }
+
+    public interface TitleCallback {
+        void onTitle(String title);
+    }
+
+    private final Context appContext;
+    private final SecurePrefManager prefs;
+    private final RawHttpClient httpClient;
+    private final Handler mainHandler;
+    private final ExecutorService executor;
+
+    public LlmDispatcher(Context context, SecurePrefManager prefs) {
+        this.appContext = context.getApplicationContext();
+        this.prefs = prefs;
+        BundledTrustManager trustManager = BundledTrustManager.create(this.appContext);
+        this.httpClient = new RawHttpClient(trustManager);
+        this.mainHandler = new Handler(Looper.getMainLooper());
+        this.executor = Executors.newCachedThreadPool();
+    }
+
+    public void shutdown() {
+        executor.shutdownNow();
+    }
+
+    public RawHttpClient.CancelToken sendChat(final List<ChatMessage> history,
+                                              final String systemPrompt,
+                                              final ProviderType provider,
+                                              final String modelId,
+                                              final StreamCallback callback) {
+        final RawHttpClient.CancelToken cancelToken = new RawHttpClient.CancelToken();
+        final ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
+
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                executeChatWithRetry(history, systemPrompt, effectiveProvider, modelId, callback, cancelToken);
+            }
+        });
+        return cancelToken;
+    }
+
+    private void executeChatWithRetry(List<ChatMessage> history,
+                                      String systemPrompt,
+                                      ProviderType provider,
+                                      String modelId,
+                                      StreamCallback callback,
+                                      RawHttpClient.CancelToken cancelToken) {
+        final StreamAccumulator accumulator = new StreamAccumulator(mainHandler, callback);
+        final ProviderAdapter adapter = ProviderAdapter.forProvider(provider);
+
+        String baseUrl = prefs.getBaseUrl(provider.id);
+        String apiKey = prefs.getApiKey(provider.id);
+        String targetUrl = adapter.buildChatUrl(baseUrl, modelId, true);
+        RoutingConfig routing = resolveRouting(targetUrl);
+
+        if (routing.useProxy && isBlank(routing.proxyUrl)) {
+            accumulator.finishError("Proxy URL is not configured", false);
+            return;
+        }
+        if (provider.requiresKey && !(routing.useProxy && routing.delegatedAuth) && isBlank(apiKey)) {
+            accumulator.finishError("API key is not configured for " + provider.displayName, false);
+            return;
+        }
+
+        final String requestBody;
+        try {
+            requestBody = adapter.buildChatBody(history, systemPrompt, modelId, true);
+        } catch (Exception e) {
+            accumulator.finishError("Failed to build request payload: " + e.getMessage(), false);
+            return;
+        }
+
+        String requestUrl = routing.useProxy ? buildProxyEndpoint(routing.proxyUrl) : targetUrl;
+        Map<String, String> headers = buildRoutedHeaders(
+                adapter, provider, apiKey, targetUrl, routing, true);
+
+        int attempt = 0;
+        while (true) {
+            if (cancelToken.isCancelled()) {
+                accumulator.finishSuccess();
+                return;
+            }
+            accumulator.dispatchStatus(STATUS_CONNECTING, attempt, MAX_RETRIES, 0);
+
+            final AttemptState state = new AttemptState();
+            RawHttpClient.SseListener listener = new RawHttpClient.SseListener() {
+                @Override
+                public void onEvent(String event, String data) {
+                    if (cancelToken.isCancelled() || state.failed) {
+                        return;
+                    }
+                    ProviderAdapter.ParseResult res = adapter.parseStreamEvent(event, data);
+                    if (res == null) {
+                        return;
+                    }
+                    if (res.errorMessage != null && res.errorMessage.length() > 0) {
+                        state.failed = true;
+                        state.errorMessage = res.errorMessage;
+                        return;
+                    }
+                    if (res.thinkingDelta != null && res.thinkingDelta.length() > 0) {
+                        state.receivedAnyChunk = true;
+                        accumulator.appendThinking(res.thinkingDelta);
+                    }
+                    if (res.textDelta != null && res.textDelta.length() > 0) {
+                        state.receivedAnyChunk = true;
+                        accumulator.appendContent(res.textDelta);
+                    }
+                    if (res.done) {
+                        state.streamDone = true;
+                    }
+                }
+
+                @Override
+                public void onComplete() {
+                    if (cancelToken.isCancelled()) {
+                        state.cancelled = true;
+                        return;
+                    }
+                    if (!state.failed) {
+                        state.streamDone = true;
+                    }
+                }
+
+                @Override
+                public void onError(int statusCode, String body, Exception e) {
+                    if (cancelToken.isCancelled()) {
+                        state.cancelled = true;
+                        return;
+                    }
+                    state.failed = true;
+                    state.statusCode = statusCode;
+                    state.errorBody = body;
+                    state.exception = e;
+                }
+            };
+
+            if (adapter.usesNdjson()) {
+                httpClient.executeNdjsonRequest("POST", requestUrl, headers, requestBody, listener, cancelToken);
+            } else {
+                httpClient.executeSseRequest("POST", requestUrl, headers, requestBody, listener, cancelToken);
+            }
+
+            if (cancelToken.isCancelled() || state.cancelled) {
+                accumulator.finishSuccess();
+                return;
+            }
+
+            if (!state.failed) {
+                accumulator.finishSuccess();
+                return;
+            }
+
+            if (state.receivedAnyChunk) {
+                String msg = state.errorMessage != null
+                        ? state.errorMessage
+                        : buildErrorMessage(state.statusCode, state.errorBody, state.exception);
+                accumulator.finishError(msg, true);
+                return;
+            }
+
+            if (attempt < MAX_RETRIES && isRetryableError(state.statusCode, state.exception, state.errorMessage)) {
+                attempt++;
+                accumulator.dispatchStatus(STATUS_RETRYING, attempt, MAX_RETRIES, state.statusCode);
+                long backoffMs = INITIAL_BACKOFF_MS * (1L << (attempt - 1));
+                if (!sleepWithCancel(backoffMs, cancelToken)) {
+                    accumulator.finishSuccess();
+                    return;
+                }
+                continue;
+            }
+
+            String finalMsg = state.errorMessage != null
+                    ? state.errorMessage
+                    : buildErrorMessage(state.statusCode, state.errorBody, state.exception);
+            accumulator.finishError(finalMsg, false);
+            return;
+        }
+    }
+
+    public void fetchModels(final ProviderType provider, final ModelsCallback callback) {
+        final ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    List<ModelInfo> models = fetchModelsInternal(
+                            httpClient, prefs, effectiveProvider);
+                    postModelsSuccess(callback, models);
+                } catch (Exception e) {
+                    String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                    postModelsError(callback, msg);
+                }
+            }
+        });
+    }
+
+    public static List<ModelInfo> fetchModels(Context context,
+                                              SecurePrefManager prefs,
+                                              ProviderType provider) throws IOException {
+        ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
+        RawHttpClient client = new RawHttpClient(BundledTrustManager.create(context));
+        return fetchModelsInternal(client, prefs, effectiveProvider);
+    }
+
+    private static List<ModelInfo> fetchModelsInternal(RawHttpClient client,
+                                                       SecurePrefManager prefs,
+                                                       ProviderType provider) throws IOException {
+        ProviderAdapter adapter = ProviderAdapter.forProvider(provider);
+        String baseUrl = prefs.getBaseUrl(provider.id);
+        String apiKey = prefs.getApiKey(provider.id);
+        String targetUrl = adapter.buildModelsUrl(baseUrl);
+        if (isBlank(targetUrl)) {
+            throw new IOException("Base URL is not configured for " + provider.displayName);
+        }
+
+        RoutingConfig routing = resolveRouting(client, prefs, targetUrl);
+        if (routing.useProxy && isBlank(routing.proxyUrl)) {
+            throw new IOException("Proxy URL is not configured");
+        }
+        if (provider.requiresKey
+                && !(routing.useProxy && routing.delegatedAuth)
+                && isBlank(apiKey)) {
+            throw new IOException("API key is not configured for " + provider.displayName);
+        }
+
+        String requestUrl = routing.useProxy ? buildProxyEndpoint(routing.proxyUrl) : targetUrl;
+        Map<String, String> headers = buildRoutedHeaders(
+                adapter, provider, apiKey, targetUrl, routing, false);
+
+        int maxFetchRetries = 1;
+        for (int attempt = 0; ; attempt++) {
+            try {
+                RawHttpClient.HttpResponse response = client.executeJsonRequest(
+                        "GET", requestUrl, headers, null);
+
+                if (response.isSuccessful()) {
+                    List<ModelInfo> parsed = adapter.parseModelsResponse(response.body);
+                    List<ModelInfo> safe = parsed != null ? parsed : Collections.<ModelInfo>emptyList();
+                    if (prefs != null) {
+                        prefs.setSavedModels(provider.id, safe);
+                    }
+                    return safe;
+                }
+                if (attempt < maxFetchRetries && isRetryableError(response.statusCode, null, null)) {
+                    try {
+                        Thread.sleep(800L);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    continue;
+                }
+                throw new IOException(ProviderAdapter.extractErrorMessage(response.statusCode, response.body));
+            } catch (IOException ioEx) {
+                if (attempt < maxFetchRetries && !(ioEx instanceof SSLException)) {
+                    try {
+                        Thread.sleep(800L);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                        throw ioEx;
+                    }
+                    continue;
+                }
+                throw ioEx;
+            }
+        }
+        throw new IOException("Model fetch interrupted");
+    }
+
+    public void testProxyHealth(final HealthCallback callback) {
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                String proxyUrl = prefs.getProxyUrl();
+                if (isBlank(proxyUrl)) {
+                    postHealth(callback, false, "Proxy URL is empty");
+                    return;
+                }
+                try {
+                    String detail = testProxyHealthInternal(httpClient, proxyUrl, prefs.getProxyToken());
+                    postHealth(callback, true, detail);
+                } catch (Exception e) {
+                    String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                    postHealth(callback, false, msg);
+                }
+            }
+        });
+    }
+
+    public static String testProxyHealth(Context context,
+                                         String proxyUrl,
+                                         String proxyToken) throws IOException {
+        RawHttpClient client = new RawHttpClient(BundledTrustManager.create(context));
+        return testProxyHealthInternal(client, proxyUrl, proxyToken);
+    }
+
+    private static String testProxyHealthInternal(RawHttpClient client,
+                                                  String proxyUrl,
+                                                  String proxyToken) throws IOException {
+        if (isBlank(proxyUrl)) {
+            throw new IOException("Proxy URL is empty");
+        }
+        client.setAllowedProxyHost(extractHost(proxyUrl));
+        String healthUrl = ProviderAdapter.normalizeBaseUrl(proxyUrl, "") + "/health";
+        Map<String, String> headers = new LinkedHashMap<String, String>();
+        if (!isBlank(proxyToken)) {
+            headers.put("X-Proxy-Token", proxyToken.trim());
+        }
+        RawHttpClient.HttpResponse response = client.executeJsonRequest(
+                "GET", healthUrl, headers, null, 5000, 5000);
+        if (response.isSuccessful()) {
+            return response.body.trim().length() > 0
+                    ? response.body.trim()
+                    : ("OK (HTTP " + response.statusCode + ")");
+        }
+        throw new IOException(ProviderAdapter.extractErrorMessage(response.statusCode, response.body));
+    }
+
+    public void generateTitle(final ProviderType provider,
+                              final String modelId,
+                              final String firstUserText,
+                              final String firstAssistantText,
+                              final TitleCallback callback) {
+        final String fallback = buildFallbackTitle(firstUserText);
+        final ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
+
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ProviderAdapter adapter = ProviderAdapter.forProvider(effectiveProvider);
+                    String baseUrl = prefs.getBaseUrl(effectiveProvider.id);
+                    String apiKey = prefs.getApiKey(effectiveProvider.id);
+                    String targetUrl = adapter.buildChatUrl(baseUrl, modelId, false);
+                    RoutingConfig routing = resolveRouting(targetUrl);
+
+                    if (routing.useProxy && isBlank(routing.proxyUrl)) {
+                        postTitle(callback, fallback);
+                        return;
+                    }
+                    if (effectiveProvider.requiresKey
+                            && !(routing.useProxy && routing.delegatedAuth)
+                            && isBlank(apiKey)) {
+                        postTitle(callback, fallback);
+                        return;
+                    }
+
+                    String userExcerpt = truncate(firstUserText, 500);
+                    String assistantExcerpt = truncate(firstAssistantText, 500);
+                    String prompt = "Generate a concise title (max 20 characters or 5 words, no quotes, no trailing period) "
+                            + "in the same language as the conversation:\n"
+                            + "User: " + userExcerpt + "\n"
+                            + "Assistant: " + assistantExcerpt;
+
+                    ChatMessage msg = new ChatMessage(0L, ChatMessage.ROLE_USER, prompt, modelId, System.currentTimeMillis());
+                    List<ChatMessage> oneShot = Collections.singletonList(msg);
+                    String body = adapter.buildChatBody(oneShot, "Reply with only the short title.", modelId, false);
+
+                    String requestUrl = routing.useProxy ? buildProxyEndpoint(routing.proxyUrl) : targetUrl;
+                    Map<String, String> headers = buildRoutedHeaders(
+                            adapter, effectiveProvider, apiKey, targetUrl, routing, true);
+
+                    RawHttpClient.HttpResponse response = httpClient.executeJsonRequest(
+                            "POST", requestUrl, headers, body, 8000, 15000);
+                    if (response.isSuccessful()) {
+                        String rawTitle = adapter.parseNonStreamResponse(response.body);
+                        String cleaned = cleanGeneratedTitle(rawTitle);
+                        if (cleaned.length() > 0) {
+                            postTitle(callback, cleaned);
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                postTitle(callback, fallback);
+            }
+        });
+    }
+
+    public static List<ModelInfo> getBuiltInModels(ProviderType provider) {
+        return Collections.emptyList();
+    }
+
+    private RoutingConfig resolveRouting(String targetUrl) {
+        return resolveRouting(httpClient, prefs, targetUrl);
+    }
+
+    private static RoutingConfig resolveRouting(RawHttpClient client,
+                                                SecurePrefManager prefs,
+                                                String targetUrl) {
+        String proxyUrl = prefs.getProxyUrl();
+        String proxyToken = prefs.getProxyToken();
+        int proxyMode = prefs.getProxyMode();
+        boolean delegatedAuth = prefs.isProxyDelegatedAuth();
+        boolean bypassLocal = prefs.isProxyBypassLocal();
+
+        client.setForceTls12OnApi16(true);
+        client.setAllowedProxyHost(extractHost(proxyUrl));
+
+        boolean useProxy;
+        String targetHost = extractHost(targetUrl);
+        if (bypassLocal && RawHttpClient.isLocalAddress(targetHost)) {
+            useProxy = false;
+        } else if (proxyMode == ProxyMode.ALWAYS_DIRECT) {
+            useProxy = false;
+        } else if (proxyMode == ProxyMode.ALWAYS_PROXY) {
+            useProxy = true;
+        } else {
+            // ProxyMode.AUTO: API 21+ direct; API 20 and below via proxy
+            useProxy = Build.VERSION.SDK_INT < 21;
+        }
+        return new RoutingConfig(useProxy, proxyUrl, proxyToken, delegatedAuth);
+    }
+
+    private static Map<String, String> buildRoutedHeaders(ProviderAdapter adapter,
+                                                            ProviderType provider,
+                                                            String apiKey,
+                                                            String targetUrl,
+                                                            RoutingConfig routing,
+                                                            boolean hasJsonBody) {
+        if (!routing.useProxy) {
+            Map<String, String> direct = adapter.buildHeaders(apiKey);
+            if (!hasJsonBody) {
+                direct.remove("Content-Type");
+            }
+            return direct;
+        }
+
+        Map<String, String> headers = new LinkedHashMap<String, String>();
+        if (!routing.delegatedAuth) {
+            Map<String, String> adapterHeaders = adapter.buildHeaders(apiKey);
+            headers.putAll(adapterHeaders);
+        } else if (hasJsonBody) {
+            headers.put("Content-Type", "application/json; charset=UTF-8");
+        }
+        if (!hasJsonBody) {
+            headers.remove("Content-Type");
+        }
+        if (!isBlank(routing.proxyToken)) {
+            headers.put("X-Proxy-Token", routing.proxyToken.trim());
+        }
+        headers.put("X-Provider-Id", provider.id);
+        headers.put("X-Target-URL", targetUrl);
+        return headers;
+    }
+
+    private static String buildProxyEndpoint(String proxyUrl) {
+        return ProviderAdapter.normalizeBaseUrl(proxyUrl, "") + "/proxy";
+    }
+
+    private static String extractHost(String urlStr) {
+        if (isBlank(urlStr)) {
+            return null;
+        }
+        try {
+            return RawHttpClient.normalizeHost(new URL(urlStr.trim()).getHost());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean isRetryableError(int statusCode, Exception e, String parsedStreamError) {
+        if (parsedStreamError != null) {
+            return false;
+        }
+        if (statusCode == 400 || statusCode == 401 || statusCode == 403 || statusCode == 404 || statusCode == 422) {
+            return false;
+        }
+        if (statusCode == 429 || (statusCode >= 500 && statusCode < 600)) {
+            return true;
+        }
+        if (statusCode <= 0 && e != null) {
+            return !(e instanceof SSLException);
+        }
+        return false;
+    }
+
+    private static String buildErrorMessage(int statusCode, String errorBody, Exception e) {
+        if (statusCode > 0) {
+            return ProviderAdapter.extractErrorMessage(statusCode, errorBody);
+        }
+        if (e != null && e.getMessage() != null && e.getMessage().length() > 0) {
+            return e.getMessage();
+        }
+        if (e != null) {
+            return e.getClass().getSimpleName();
+        }
+        return "Connection failed";
+    }
+
+    private static boolean sleepWithCancel(long millis, RawHttpClient.CancelToken cancelToken) {
+        long remaining = millis;
+        while (remaining > 0) {
+            if (cancelToken.isCancelled()) {
+                return false;
+            }
+            long step = Math.min(100L, remaining);
+            try {
+                Thread.sleep(step);
+            } catch (InterruptedException ignored) {
+                return !cancelToken.isCancelled();
+            }
+            remaining -= step;
+        }
+        return !cancelToken.isCancelled();
+    }
+
+    private static String buildFallbackTitle(String firstUserText) {
+        if (isBlank(firstUserText)) {
+            return "New Chat";
+        }
+        String singleLine = firstUserText.replace('\r', ' ').replace('\n', ' ').trim();
+        while (singleLine.contains("  ")) {
+            singleLine = singleLine.replace("  ", " ");
+        }
+        if (singleLine.length() <= TITLE_FALLBACK_MAX_CHARS) {
+            return singleLine;
+        }
+        return singleLine.substring(0, TITLE_FALLBACK_MAX_CHARS) + "...";
+    }
+
+    private static String cleanGeneratedTitle(String raw) {
+        if (isBlank(raw)) {
+            return "";
+        }
+        String s = raw.replace('\r', ' ').replace('\n', ' ').trim();
+        if ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'"))) {
+            if (s.length() >= 2) {
+                s = s.substring(1, s.length() - 1).trim();
+            }
+        }
+        if (s.startsWith("#")) {
+            while (s.startsWith("#")) {
+                s = s.substring(1);
+            }
+            s = s.trim();
+        }
+        if (s.length() > 40) {
+            s = s.substring(0, 40).trim();
+        }
+        return s;
+    }
+
+    private static String truncate(String s, int maxLen) {
+        if (s == null) {
+            return "";
+        }
+        String trimmed = s.trim();
+        if (trimmed.length() <= maxLen) {
+            return trimmed;
+        }
+        return trimmed.substring(0, maxLen);
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.trim().length() == 0;
+    }
+
+    private void postModelsSuccess(final ModelsCallback callback, final List<ModelInfo> models) {
+        if (callback == null) {
+            return;
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                callback.onSuccess(models);
+            }
+        });
+    }
+
+    private void postModelsError(final ModelsCallback callback, final String message) {
+        if (callback == null) {
+            return;
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                callback.onError(message != null ? message : "Failed to fetch models");
+            }
+        });
+    }
+
+    private void postHealth(final HealthCallback callback, final boolean ok, final String detail) {
+        if (callback == null) {
+            return;
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                callback.onResult(ok, detail != null ? detail : "");
+            }
+        });
+    }
+
+    private void postTitle(final TitleCallback callback, final String title) {
+        if (callback == null) {
+            return;
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                callback.onTitle(title);
+            }
+        });
+    }
+
+    private static final class RoutingConfig {
+        final boolean useProxy;
+        final String proxyUrl;
+        final String proxyToken;
+        final boolean delegatedAuth;
+
+        RoutingConfig(boolean useProxy, String proxyUrl, String proxyToken, boolean delegatedAuth) {
+            this.useProxy = useProxy;
+            this.proxyUrl = proxyUrl;
+            this.proxyToken = proxyToken;
+            this.delegatedAuth = delegatedAuth;
+        }
+    }
+
+    private static final class AttemptState {
+        boolean receivedAnyChunk = false;
+        boolean streamDone = false;
+        boolean failed = false;
+        boolean cancelled = false;
+        int statusCode = -1;
+        String errorBody = "";
+        String errorMessage = null;
+        Exception exception = null;
+    }
+
+    private static final class StreamAccumulator {
+        private final Handler mainHandler;
+        private final StreamCallback callback;
+        private final Object lock = new Object();
+        private final StringBuilder thinkingBuf = new StringBuilder();
+        private final StringBuilder contentBuf = new StringBuilder();
+        private boolean flushScheduled = false;
+        private boolean finished = false;
+
+        private final Runnable flushRunnable = new Runnable() {
+            @Override
+            public void run() {
+                flushPending();
+            }
+        };
+
+        StreamAccumulator(Handler mainHandler, StreamCallback callback) {
+            this.mainHandler = mainHandler;
+            this.callback = callback;
+        }
+
+        void dispatchStatus(final int status, final int attempt, final int maxRetries, final int httpStatus) {
+            synchronized (lock) {
+                if (finished) {
+                    return;
+                }
+            }
+            if (callback == null) {
+                return;
+            }
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    synchronized (lock) {
+                        if (finished) {
+                            return;
+                        }
+                    }
+                    callback.onStatus(status, attempt, maxRetries, httpStatus);
+                }
+            });
+        }
+
+        void appendThinking(String delta) {
+            if (delta == null || delta.length() == 0) {
+                return;
+            }
+            synchronized (lock) {
+                if (finished) {
+                    return;
+                }
+                thinkingBuf.append(delta);
+                scheduleFlushLocked();
+            }
+        }
+
+        void appendContent(String delta) {
+            if (delta == null || delta.length() == 0) {
+                return;
+            }
+            synchronized (lock) {
+                if (finished) {
+                    return;
+                }
+                contentBuf.append(delta);
+                scheduleFlushLocked();
+            }
+        }
+
+        private void scheduleFlushLocked() {
+            if (!flushScheduled) {
+                flushScheduled = true;
+                mainHandler.postDelayed(flushRunnable, UI_THROTTLE_MS);
+            }
+        }
+
+        private void flushPending() {
+            String thinking;
+            String content;
+            synchronized (lock) {
+                flushScheduled = false;
+                if (finished) {
+                    thinkingBuf.setLength(0);
+                    contentBuf.setLength(0);
+                    return;
+                }
+                thinking = thinkingBuf.length() > 0 ? thinkingBuf.toString() : null;
+                content = contentBuf.length() > 0 ? contentBuf.toString() : null;
+                thinkingBuf.setLength(0);
+                contentBuf.setLength(0);
+            }
+            if (callback != null) {
+                if (thinking != null) {
+                    callback.onThinkingDelta(thinking);
+                }
+                if (content != null) {
+                    callback.onContentDelta(content);
+                }
+            }
+        }
+
+        void finishSuccess() {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    String thinking;
+                    String content;
+                    synchronized (lock) {
+                        if (finished) {
+                            return;
+                        }
+                        finished = true;
+                        flushScheduled = false;
+                        mainHandler.removeCallbacks(flushRunnable);
+                        thinking = thinkingBuf.length() > 0 ? thinkingBuf.toString() : null;
+                        content = contentBuf.length() > 0 ? contentBuf.toString() : null;
+                        thinkingBuf.setLength(0);
+                        contentBuf.setLength(0);
+                    }
+                    if (callback != null) {
+                        if (thinking != null) {
+                            callback.onThinkingDelta(thinking);
+                        }
+                        if (content != null) {
+                            callback.onContentDelta(content);
+                        }
+                        callback.onComplete();
+                    }
+                }
+            });
+        }
+
+        void finishError(final String message, final boolean partialPreserved) {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    String thinking;
+                    String content;
+                    synchronized (lock) {
+                        if (finished) {
+                            return;
+                        }
+                        finished = true;
+                        flushScheduled = false;
+                        mainHandler.removeCallbacks(flushRunnable);
+                        thinking = thinkingBuf.length() > 0 ? thinkingBuf.toString() : null;
+                        content = contentBuf.length() > 0 ? contentBuf.toString() : null;
+                        thinkingBuf.setLength(0);
+                        contentBuf.setLength(0);
+                    }
+                    if (callback != null) {
+                        if (thinking != null) {
+                            callback.onThinkingDelta(thinking);
+                        }
+                        if (content != null) {
+                            callback.onContentDelta(content);
+                        }
+                        callback.onError(message != null ? message : "Request failed", partialPreserved);
+                    }
+                }
+            });
+        }
+    }
+}

@@ -1,0 +1,1160 @@
+package com.aichat.universal.ui;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.aichat.universal.model.ProviderType;
+import com.aichat.universal.model.ProxyMode;
+import com.aichat.universal.net.LlmDispatcher;
+import com.aichat.universal.security.SecurePrefManager;
+import com.aichat.universal.util.I18n;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Full settings modal for language, theme, image long-edge limit, provider keys/URLs,
+ * proxy & LAN bypass, proxy /health test, passcode lock, and JSON/Markdown export/import triggers.
+ */
+public class SettingsDialog {
+    public interface SettingsListener {
+        void onThemeChanged(boolean isDark);
+        void onSettingsSaved();
+        void onExportJsonRequested();
+        void onImportJsonRequested();
+        void onExportMarkdownRequested();
+    }
+
+    private final Context context;
+    private final SecurePrefManager prefManager;
+    private final SettingsListener listener;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private ThemeTokens theme;
+    private Dialog dialog;
+    private LinearLayout rootContainer;
+    private ScrollView bodyScroll;
+    private View focusHolder;
+
+    private final Map<String, String> apiKeysDraft = new HashMap<String, String>();
+    private final Map<String, String> baseUrlsDraft = new HashMap<String, String>();
+    private ProviderType selectedProvider = ProviderType.GEMINI;
+    private boolean showApiKeyPlain = false;
+
+    private String savedLanguageMode;
+    private String languageDraft;
+    private boolean darkThemeDraft;
+    private boolean savedOnClose = false;
+    private int chatFontSizeDraft;
+    private int imageMaxEdgeDraft;
+    private int proxyModeDraft;
+    private String proxyUrlDraft;
+    private String proxyTokenDraft;
+    private boolean delegateAuthDraft;
+    private boolean bypassLanDraft;
+
+    private final int[] chatFontSizeValues = new int[]{13, 15, 18, 21};
+    private TextView chatFontLabel;
+    private TextView[] chatFontPills;
+    private final int[] imageEdgeValues = new int[]{512, 768, 1024};
+    private TextView[] imageEdgePills;
+    private TextView[] providerPills;
+    private TextView apiKeyLabel;
+    private EditText apiKeyInput;
+    private TextView toggleApiKeyVisBtn;
+    private EditText baseUrlInput;
+    private final int[] proxyModeValues = new int[]{
+            ProxyMode.AUTO, ProxyMode.ALWAYS_DIRECT, ProxyMode.ALWAYS_PROXY
+    };
+    private TextView[] proxyModePills;
+    private EditText proxyUrlInput;
+    private EditText proxyTokenInput;
+    private TextView proxyTestStatus;
+    private boolean testingProxy = false;
+
+    private TextView passcodeStateTv;
+    private EditText passcodeInput;
+    private TextView passcodeActionBtn;
+    private TextView passcodeStatus;
+
+    private interface ToggleCallback {
+        boolean onToggle();
+    }
+
+    public SettingsDialog(
+            Context context,
+            SecurePrefManager prefManager,
+            ThemeTokens theme,
+            ProviderType initialProvider,
+            SettingsListener listener) {
+        this.context = context;
+        this.prefManager = prefManager;
+        this.theme = theme == null ? ThemeTokens.DARK : theme;
+        this.selectedProvider = initialProvider != null ? initialProvider : ProviderType.GEMINI;
+        this.listener = listener;
+        loadDraftsFromPrefs();
+    }
+
+    private void loadDraftsFromPrefs() {
+        ProviderType[] providers = ProviderType.values();
+        for (int i = 0; i < providers.length; i++) {
+            ProviderType p = providers[i];
+            String key = prefManager.getApiKey(p.id);
+            String url = prefManager.getBaseUrl(p.id);
+            apiKeysDraft.put(p.id, key != null ? key : "");
+            baseUrlsDraft.put(p.id, url != null && url.length() > 0 ? url : p.defaultBaseUrl);
+        }
+        savedLanguageMode = I18n.normalizeMode(prefManager.getLanguageMode());
+        languageDraft = savedLanguageMode;
+        I18n.setLanguageMode(languageDraft);
+        darkThemeDraft = prefManager.isDarkTheme();
+        theme = ThemeTokens.of(darkThemeDraft);
+        chatFontSizeDraft = normalizeChatFontSize(prefManager.getChatFontSizeSp());
+        imageMaxEdgeDraft = normalizeImageEdge(prefManager.getMaxImageEdgePx());
+        proxyModeDraft = prefManager.getProxyMode();
+        String pUrl = prefManager.getProxyUrl();
+        proxyUrlDraft = pUrl != null ? pUrl : "";
+        String pToken = prefManager.getProxyToken();
+        proxyTokenDraft = pToken != null ? pToken : "";
+        delegateAuthDraft = prefManager.isProxyDelegatedAuth();
+        bypassLanDraft = prefManager.isProxyBypassLocal();
+    }
+
+    private static int normalizeChatFontSize(int val) {
+        if (val == 13 || val == 15 || val == 18 || val == 21) {
+            return val;
+        }
+        return SecurePrefManager.DEFAULT_CHAT_FONT_SIZE_SP;
+    }
+
+    private static int normalizeImageEdge(int val) {
+        if (val == 512 || val == 768 || val == 1024) {
+            return val;
+        }
+        return 1024;
+    }
+
+    public void show() {
+        dialog = new Dialog(context);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        rootContainer = new LinearLayout(context);
+        rootContainer.setOrientation(LinearLayout.VERTICAL);
+        rootContainer.setFocusable(true);
+        rootContainer.setFocusableInTouchMode(true);
+        rebuildDialogViews();
+        dialog.setContentView(rootContainer);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            DisplayMetrics dm = context.getResources().getDisplayMetrics();
+            int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 500));
+            int height = Math.min((int) (dm.heightPixels * 0.88f), ThemeTokens.dp(context, 700));
+            window.setLayout(width, height);
+        }
+
+        savedOnClose = false;
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                if (!savedOnClose) {
+                    I18n.setLanguageMode(savedLanguageMode);
+                }
+            }
+        });
+        dialog.show();
+        requestFocusOnHolder();
+    }
+
+    public void dismiss() {
+        if (dialog != null && dialog.isShowing()) {
+            dialog.dismiss();
+        }
+    }
+
+    private void requestFocusOnHolder() {
+        if (focusHolder != null) {
+            focusHolder.requestFocus();
+        } else if (rootContainer != null) {
+            rootContainer.requestFocus();
+        }
+    }
+
+    private void syncVisibleInputsToDrafts() {
+        if (apiKeyInput != null) {
+            apiKeysDraft.put(selectedProvider.id, apiKeyInput.getText().toString().trim());
+        }
+        if (baseUrlInput != null) {
+            baseUrlsDraft.put(selectedProvider.id, baseUrlInput.getText().toString().trim());
+        }
+        if (proxyUrlInput != null) {
+            proxyUrlDraft = proxyUrlInput.getText().toString().trim();
+        }
+        if (proxyTokenInput != null) {
+            proxyTokenDraft = proxyTokenInput.getText().toString().trim();
+        }
+    }
+
+    private void rebuildDialogViews() {
+        syncVisibleInputsToDrafts();
+        final int savedScrollY = bodyScroll != null ? bodyScroll.getScrollY() : 0;
+        rootContainer.removeAllViews();
+        rootContainer.setPadding(
+                ThemeTokens.dp(context, 16),
+                ThemeTokens.dp(context, 14),
+                ThemeTokens.dp(context, 16),
+                ThemeTokens.dp(context, 14));
+        ThemeTokens.setBg(rootContainer, ThemeTokens.makeRoundedBg(context, theme.bg, theme.border, 16, 1));
+
+        // Zero-size focus holder at the top prevents EditTexts (like API key) from auto-focusing & popping IME
+        focusHolder = new View(context);
+        focusHolder.setFocusable(true);
+        focusHolder.setFocusableInTouchMode(true);
+        focusHolder.setLayoutParams(new LinearLayout.LayoutParams(0, 0));
+        rootContainer.addView(focusHolder);
+
+        // Header
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hLp.bottomMargin = ThemeTokens.dp(context, 10);
+        header.setLayoutParams(hLp);
+
+        TextView title = new TextView(context);
+        title.setText(I18n.tr("Settings", "設定"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        title.setTextColor(theme.text);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        header.addView(title);
+
+        ImageView closeBtn = IconFactory.createIconView(context, IconFactory.IconType.CLOSE, 20, theme.subText);
+        closeBtn.setPadding(
+                ThemeTokens.dp(context, 6),
+                ThemeTokens.dp(context, 6),
+                ThemeTokens.dp(context, 6),
+                ThemeTokens.dp(context, 6));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismiss();
+            }
+        });
+        header.addView(closeBtn);
+        rootContainer.addView(header);
+
+        // Scroll body
+        bodyScroll = new ScrollView(context);
+        bodyScroll.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
+
+        LinearLayout body = new LinearLayout(context);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(0, 0, 0, ThemeTokens.dp(context, 8));
+
+        buildAppearanceSection(body);
+        buildProviderSection(body);
+        buildProxySection(body);
+        buildPasscodeSection(body);
+        buildDataSection(body);
+
+        bodyScroll.addView(body);
+        rootContainer.addView(bodyScroll);
+
+        // Footer Save button
+        TextView saveBtn = new TextView(context);
+        saveBtn.setText(I18n.tr("Save & Close", "保存して閉じる"));
+        saveBtn.setGravity(Gravity.CENTER);
+        saveBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        saveBtn.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        saveBtn.setTextColor(theme.accentFg);
+        saveBtn.setPadding(
+                ThemeTokens.dp(context, 16),
+                ThemeTokens.dp(context, 11),
+                ThemeTokens.dp(context, 16),
+                ThemeTokens.dp(context, 11));
+        ThemeTokens.setBg(saveBtn, ThemeTokens.makeRoundedBg(context, theme.accentBg, theme.accentBg, 14, 0));
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sbLp.topMargin = ThemeTokens.dp(context, 10);
+        saveBtn.setLayoutParams(sbLp);
+        saveBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                persistAndClose();
+            }
+        });
+        rootContainer.addView(saveBtn);
+
+        requestFocusOnHolder();
+        if (savedScrollY > 0) {
+            bodyScroll.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (bodyScroll != null) {
+                        bodyScroll.scrollTo(0, savedScrollY);
+                    }
+                }
+            });
+        }
+    }
+
+    private void buildAppearanceSection(LinearLayout parent) {
+        parent.addView(createSectionHeader(I18n.tr("Appearance & Images", "外観・言語・画像")));
+        LinearLayout card = createSectionCard();
+
+        card.addView(createFieldLabel(I18n.tr("Language / 言語", "言語 / Language")));
+        LinearLayout langRow = new LinearLayout(context);
+        langRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lrLp.bottomMargin = ThemeTokens.dp(context, 10);
+        langRow.setLayoutParams(lrLp);
+
+        langRow.addView(createSegmentPill(
+                I18n.tr("Auto", "自動"),
+                I18n.LANG_AUTO.equals(languageDraft),
+                createLanguageClickListener(I18n.LANG_AUTO),
+                true));
+        langRow.addView(createSegmentPill(
+                "English",
+                I18n.LANG_EN.equals(languageDraft),
+                createLanguageClickListener(I18n.LANG_EN),
+                true));
+        langRow.addView(createSegmentPill(
+                "日本語",
+                I18n.LANG_JA.equals(languageDraft),
+                createLanguageClickListener(I18n.LANG_JA),
+                false));
+        card.addView(langRow);
+
+        card.addView(createFieldLabel(I18n.tr("Theme", "テーマ")));
+        LinearLayout themeRow = new LinearLayout(context);
+        themeRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trLp.bottomMargin = ThemeTokens.dp(context, 10);
+        themeRow.setLayoutParams(trLp);
+
+        themeRow.addView(createSegmentPill(I18n.tr("Dark", "ダーク"), darkThemeDraft, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!darkThemeDraft) {
+                    darkThemeDraft = true;
+                    theme = ThemeTokens.DARK;
+                    rebuildDialogViews();
+                }
+            }
+        }, true));
+        themeRow.addView(createSegmentPill(I18n.tr("Light", "ライト"), !darkThemeDraft, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (darkThemeDraft) {
+                    darkThemeDraft = false;
+                    theme = ThemeTokens.LIGHT;
+                    rebuildDialogViews();
+                }
+            }
+        }, false));
+        card.addView(themeRow);
+
+        chatFontLabel = createFieldLabel("");
+        updateChatFontLabel();
+        card.addView(chatFontLabel);
+
+        LinearLayout fontRow = new LinearLayout(context);
+        fontRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams frLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        frLp.bottomMargin = ThemeTokens.dp(context, 10);
+        fontRow.setLayoutParams(frLp);
+
+        String[] fontLabels = new String[]{
+                I18n.tr("Small", "小"),
+                I18n.tr("Medium", "標準"),
+                I18n.tr("Large", "大"),
+                I18n.tr("XL", "特大")
+        };
+        chatFontPills = new TextView[chatFontSizeValues.length];
+        for (int i = 0; i < chatFontSizeValues.length; i++) {
+            final int fontSp = chatFontSizeValues[i];
+            TextView pill = createSegmentPill(fontLabels[i], chatFontSizeDraft == fontSp, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (chatFontSizeDraft != fontSp) {
+                        chatFontSizeDraft = fontSp;
+                        updateSegmentPills(chatFontPills, chatFontSizeValues, chatFontSizeDraft);
+                        updateChatFontLabel();
+                    }
+                }
+            }, i < chatFontSizeValues.length - 1);
+            chatFontPills[i] = pill;
+            fontRow.addView(pill);
+        }
+        card.addView(fontRow);
+
+        card.addView(createFieldLabel(I18n.tr("Vision Image Max Long Edge", "Vision 送信画像 長辺上限")));
+        LinearLayout edgeRow = new LinearLayout(context);
+        edgeRow.setOrientation(LinearLayout.HORIZONTAL);
+        imageEdgePills = new TextView[imageEdgeValues.length];
+        for (int i = 0; i < imageEdgeValues.length; i++) {
+            final int edge = imageEdgeValues[i];
+            TextView pill = createSegmentPill(edge + "px", imageMaxEdgeDraft == edge, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (imageMaxEdgeDraft != edge) {
+                        imageMaxEdgeDraft = edge;
+                        updateSegmentPills(imageEdgePills, imageEdgeValues, imageMaxEdgeDraft);
+                    }
+                }
+            }, i < imageEdgeValues.length - 1);
+            imageEdgePills[i] = pill;
+            edgeRow.addView(pill);
+        }
+        card.addView(edgeRow);
+
+        parent.addView(card);
+    }
+
+    private void updateChatFontLabel() {
+        if (chatFontLabel != null) {
+            chatFontLabel.setText(I18n.tr(
+                    "Chat Text Size (" + chatFontSizeDraft + "sp)",
+                    "チャット文字サイズ（" + chatFontSizeDraft + "sp）"));
+        }
+    }
+
+    private View.OnClickListener createLanguageClickListener(final String mode) {
+        return new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!mode.equals(languageDraft)) {
+                    languageDraft = mode;
+                    I18n.setLanguageMode(languageDraft);
+                    rebuildDialogViews();
+                }
+            }
+        };
+    }
+
+    private void buildProviderSection(LinearLayout parent) {
+        parent.addView(createSectionHeader(I18n.tr("AI Provider Settings", "AI プロバイダ設定")));
+        LinearLayout card = createSectionCard();
+
+        // Wrapping layout keeps all providers visible & tappable on narrow screens without horizontal scroll conflict
+        FlowWrapLayout pWrap = new FlowWrapLayout(context, 6, 6);
+        LinearLayout.LayoutParams pwLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pwLp.bottomMargin = ThemeTokens.dp(context, 10);
+        pWrap.setLayoutParams(pwLp);
+
+        ProviderType[] providers = ProviderType.values();
+        providerPills = new TextView[providers.length];
+        for (int i = 0; i < providers.length; i++) {
+            final ProviderType p = providers[i];
+            TextView pill = new TextView(context);
+            pill.setText(p.displayName);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            pill.setPadding(
+                    ThemeTokens.dp(context, 10),
+                    ThemeTokens.dp(context, 6),
+                    ThemeTokens.dp(context, 10),
+                    ThemeTokens.dp(context, 6));
+            applyProviderPillStyle(pill, p == selectedProvider);
+            pill.setLayoutParams(new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (selectedProvider != p) {
+                        syncVisibleInputsToDrafts();
+                        requestFocusOnHolder();
+                        selectedProvider = p;
+                        updateProviderSectionUi();
+                    }
+                }
+            });
+            providerPills[i] = pill;
+            pWrap.addView(pill);
+        }
+        card.addView(pWrap);
+
+        apiKeyLabel = createFieldLabel("");
+        card.addView(apiKeyLabel);
+
+        LinearLayout keyRow = new LinearLayout(context);
+        keyRow.setOrientation(LinearLayout.HORIZONTAL);
+        keyRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams krLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        krLp.bottomMargin = ThemeTokens.dp(context, 10);
+        keyRow.setLayoutParams(krLp);
+
+        apiKeyInput = createStyledEditText("", "");
+        apiKeyInput.setSelectAllOnFocus(false);
+        apiKeyInput.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        keyRow.addView(apiKeyInput);
+
+        toggleApiKeyVisBtn = new TextView(context);
+        toggleApiKeyVisBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        toggleApiKeyVisBtn.setTextColor(theme.text);
+        toggleApiKeyVisBtn.setPadding(
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 8),
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 8));
+        ThemeTokens.setBg(toggleApiKeyVisBtn, ThemeTokens.makeRoundedBg(
+                context, theme.surfaceAlt, theme.border, 10, 1));
+        LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tvLp.leftMargin = ThemeTokens.dp(context, 6);
+        toggleApiKeyVisBtn.setLayoutParams(tvLp);
+        toggleApiKeyVisBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showApiKeyPlain = !showApiKeyPlain;
+                updateApiKeyVisibilityUi();
+            }
+        });
+        keyRow.addView(toggleApiKeyVisBtn);
+        card.addView(keyRow);
+
+        card.addView(createFieldLabel("Base URL"));
+        baseUrlInput = createStyledEditText("", "");
+        baseUrlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        card.addView(baseUrlInput);
+
+        updateProviderSectionUi();
+        updateApiKeyVisibilityUi();
+
+        parent.addView(card);
+    }
+
+    private void applyProviderPillStyle(TextView pill, boolean active) {
+        pill.setTextColor(active ? theme.accentFg : theme.subText);
+        ThemeTokens.setBg(pill, ThemeTokens.makeRoundedBg(
+                context,
+                active ? theme.accentBg : theme.surfaceAlt,
+                active ? theme.accentBg : theme.border,
+                12,
+                1));
+    }
+
+    private void updateProviderSectionUi() {
+        ProviderType[] providers = ProviderType.values();
+        if (providerPills != null) {
+            for (int i = 0; i < providers.length && i < providerPills.length; i++) {
+                applyProviderPillStyle(providerPills[i], providers[i] == selectedProvider);
+            }
+        }
+        if (apiKeyLabel != null) {
+            apiKeyLabel.setText(selectedProvider.displayName + I18n.tr(" API Key", " API キー"));
+        }
+        if (apiKeyInput != null) {
+            apiKeyInput.setHint(selectedProvider.requiresKey
+                    ? I18n.tr("Enter API key", "API キーを入力")
+                    : I18n.tr("Optional", "不要（任意）"));
+            String keyDraft = apiKeysDraft.get(selectedProvider.id);
+            apiKeyInput.setText(keyDraft != null ? keyDraft : "");
+        }
+        if (baseUrlInput != null) {
+            baseUrlInput.setHint(selectedProvider.defaultBaseUrl);
+            String urlDraft = baseUrlsDraft.get(selectedProvider.id);
+            baseUrlInput.setText(urlDraft != null ? urlDraft : "");
+        }
+    }
+
+    private void updateApiKeyVisibilityUi() {
+        if (apiKeyInput != null) {
+            int selStart = apiKeyInput.getSelectionStart();
+            int selEnd = apiKeyInput.getSelectionEnd();
+            apiKeyInput.setInputType(showApiKeyPlain
+                    ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                    : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+            int len = apiKeyInput.getText().length();
+            if (selStart >= 0 && selEnd >= 0) {
+                apiKeyInput.setSelection(Math.min(selStart, len), Math.min(selEnd, len));
+            }
+        }
+        if (toggleApiKeyVisBtn != null) {
+            toggleApiKeyVisBtn.setText(showApiKeyPlain ? I18n.tr("Hide", "隠す") : I18n.tr("Show", "表示"));
+        }
+    }
+
+    private void buildProxySection(LinearLayout parent) {
+        parent.addView(createSectionHeader(I18n.tr("Network & Companion Proxy", "通信・コンパニオンプロキシ")));
+        LinearLayout card = createSectionCard();
+
+        card.addView(createFieldLabel(I18n.tr("Connection Mode", "接続モード")));
+        LinearLayout modeRow = new LinearLayout(context);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mrLp.bottomMargin = ThemeTokens.dp(context, 10);
+        modeRow.setLayoutParams(mrLp);
+
+        String[] modeLabels = new String[]{
+                I18n.tr("Auto", "自動"),
+                I18n.tr("Direct", "常に直接"),
+                I18n.tr("Proxy", "常にプロキシ")
+        };
+        proxyModePills = new TextView[proxyModeValues.length];
+        for (int i = 0; i < proxyModeValues.length; i++) {
+            final int mode = proxyModeValues[i];
+            TextView pill = createSegmentPill(
+                    modeLabels[i],
+                    proxyModeDraft == mode,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (proxyModeDraft != mode) {
+                                proxyModeDraft = mode;
+                                updateSegmentPills(proxyModePills, proxyModeValues, proxyModeDraft);
+                            }
+                        }
+                    },
+                    i < proxyModeValues.length - 1);
+            proxyModePills[i] = pill;
+            modeRow.addView(pill);
+        }
+        card.addView(modeRow);
+
+        card.addView(createFieldLabel(I18n.tr("Proxy URL", "プロキシ URL")));
+        proxyUrlInput = createStyledEditText("http://192.168.1.15:8787", proxyUrlDraft);
+        proxyUrlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        LinearLayout.LayoutParams puLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        puLp.bottomMargin = ThemeTokens.dp(context, 10);
+        proxyUrlInput.setLayoutParams(puLp);
+        card.addView(proxyUrlInput);
+
+        card.addView(createFieldLabel(I18n.tr("Proxy Token (X-Proxy-Token)", "プロキシトークン (X-Proxy-Token)")));
+        proxyTokenInput = createStyledEditText(
+                I18n.tr("Token printed by companion-proxy", "companion-proxy 起動時のトークン"),
+                proxyTokenDraft);
+        proxyTokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ptLp.bottomMargin = ThemeTokens.dp(context, 10);
+        proxyTokenInput.setLayoutParams(ptLp);
+        card.addView(proxyTokenInput);
+
+        card.addView(createToggleRow(
+                I18n.tr("Delegated Auth Mode (Recommended)", "代理認証モード（推奨）"),
+                I18n.tr("Use API keys stored on the proxy instead of sending them over LAN",
+                        "端末から API キーを送らず、プロキシ側のキーを使用します"),
+                delegateAuthDraft,
+                new ToggleCallback() {
+                    @Override
+                    public boolean onToggle() {
+                        delegateAuthDraft = !delegateAuthDraft;
+                        return delegateAuthDraft;
+                    }
+                }));
+
+        card.addView(createToggleRow(
+                I18n.tr("Bypass Proxy for Local LAN", "LAN 内直結バイパス"),
+                I18n.tr("Connect directly to private LAN hosts even in Always Proxy mode",
+                        "「常にプロキシ」時でも LAN 内ローカルアドレスへは直接接続します"),
+                bypassLanDraft,
+                new ToggleCallback() {
+                    @Override
+                    public boolean onToggle() {
+                        bypassLanDraft = !bypassLanDraft;
+                        return bypassLanDraft;
+                    }
+                }));
+
+        LinearLayout testRow = new LinearLayout(context);
+        testRow.setOrientation(LinearLayout.HORIZONTAL);
+        testRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trLp.topMargin = ThemeTokens.dp(context, 6);
+        testRow.setLayoutParams(trLp);
+
+        TextView testBtn = new TextView(context);
+        testBtn.setText(testingProxy
+                ? I18n.tr("Testing...", "テスト中...")
+                : I18n.tr("Test Proxy (/health)", "プロキシ接続テスト (/health)"));
+        testBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        testBtn.setTextColor(theme.text);
+        testBtn.setPadding(
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 7),
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 7));
+        ThemeTokens.setBg(testBtn, ThemeTokens.makeRoundedBg(
+                context, theme.surfaceAlt, theme.border, 10, 1));
+        testBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runProxyHealthTest();
+            }
+        });
+        testRow.addView(testBtn);
+
+        proxyTestStatus = new TextView(context);
+        proxyTestStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        proxyTestStatus.setTextColor(theme.subText);
+        LinearLayout.LayoutParams ptsLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        ptsLp.leftMargin = ThemeTokens.dp(context, 10);
+        proxyTestStatus.setLayoutParams(ptsLp);
+        testRow.addView(proxyTestStatus);
+        card.addView(testRow);
+
+        parent.addView(card);
+    }
+
+    private void buildPasscodeSection(LinearLayout parent) {
+        parent.addView(createSectionHeader(I18n.tr("Security (Passcode Lock)", "セキュリティ（パスコードロック）")));
+        LinearLayout card = createSectionCard();
+
+        passcodeStateTv = new TextView(context);
+        passcodeStateTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        passcodeStateTv.setTextColor(theme.text);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stLp.bottomMargin = ThemeTokens.dp(context, 8);
+        passcodeStateTv.setLayoutParams(stLp);
+        card.addView(passcodeStateTv);
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        passcodeInput = createStyledEditText("", "");
+        passcodeInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passcodeInput.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        row.addView(passcodeInput);
+
+        passcodeActionBtn = new TextView(context);
+        passcodeActionBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        passcodeActionBtn.setPadding(
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 8),
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 8));
+        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        abLp.leftMargin = ThemeTokens.dp(context, 8);
+        passcodeActionBtn.setLayoutParams(abLp);
+        passcodeActionBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                handlePasscodeAction();
+            }
+        });
+        row.addView(passcodeActionBtn);
+        card.addView(row);
+
+        passcodeStatus = new TextView(context);
+        passcodeStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        passcodeStatus.setVisibility(View.GONE);
+        LinearLayout.LayoutParams psLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        psLp.topMargin = ThemeTokens.dp(context, 6);
+        passcodeStatus.setLayoutParams(psLp);
+        card.addView(passcodeStatus);
+
+        updatePasscodeSectionUi();
+
+        parent.addView(card);
+    }
+
+    private void updatePasscodeSectionUi() {
+        boolean hasLock = prefManager.hasPasscode();
+        if (passcodeStateTv != null) {
+            passcodeStateTv.setText(hasLock
+                    ? I18n.tr("Status: Passcode lock enabled", "状態: パスコードロック有効")
+                    : I18n.tr("Status: Not set", "状態: 未設定"));
+        }
+        if (passcodeInput != null) {
+            passcodeInput.setText("");
+            passcodeInput.setHint(hasLock
+                    ? I18n.tr("Enter current passcode", "現在のパスコードを入力")
+                    : I18n.tr("New passcode (4+ digits)", "新しいパスコード (4桁以上)"));
+        }
+        if (passcodeActionBtn != null) {
+            passcodeActionBtn.setText(hasLock ? I18n.tr("Remove", "解除する") : I18n.tr("Set Lock", "設定する"));
+            passcodeActionBtn.setTextColor(hasLock ? theme.errorText : theme.accentFg);
+            ThemeTokens.setBg(passcodeActionBtn, ThemeTokens.makeRoundedBg(
+                    context,
+                    hasLock ? theme.surfaceAlt : theme.accentBg,
+                    hasLock ? theme.border : theme.accentBg,
+                    10,
+                    1));
+        }
+    }
+
+    private void buildDataSection(LinearLayout parent) {
+        parent.addView(createSectionHeader(I18n.tr(
+                "Data Management (API keys excluded)",
+                "データ管理（API キーは除外されます）")));
+        LinearLayout card = createSectionCard();
+
+        card.addView(createActionButtonRow(
+                I18n.tr("Export All History as JSON", "全履歴を JSON エクスポート"),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dismiss();
+                        if (listener != null) {
+                            listener.onExportJsonRequested();
+                        }
+                    }
+                },
+                true));
+        card.addView(createActionButtonRow(
+                I18n.tr("Import History from JSON", "JSON インポート"),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dismiss();
+                        if (listener != null) {
+                            listener.onImportJsonRequested();
+                        }
+                    }
+                },
+                true));
+        card.addView(createActionButtonRow(
+                I18n.tr("Export Current Thread as Markdown", "現在のスレッドを Markdown エクスポート"),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dismiss();
+                        if (listener != null) {
+                            listener.onExportMarkdownRequested();
+                        }
+                    }
+                },
+                false));
+
+        parent.addView(card);
+    }
+
+    private void handlePasscodeAction() {
+        boolean currentlyLocked = prefManager.hasPasscode();
+        String code = passcodeInput.getText().toString().trim();
+        if (currentlyLocked) {
+            if (prefManager.verifyPasscode(code)) {
+                prefManager.clearPasscode();
+                requestFocusOnHolder();
+                updatePasscodeSectionUi();
+                passcodeStatus.setVisibility(View.GONE);
+            } else {
+                passcodeStatus.setTextColor(theme.errorText);
+                passcodeStatus.setText(I18n.tr("Incorrect passcode", "パスコードが一致しません"));
+                passcodeStatus.setVisibility(View.VISIBLE);
+            }
+        } else {
+            if (code.length() < 4) {
+                passcodeStatus.setTextColor(theme.errorText);
+                passcodeStatus.setText(I18n.tr("Enter at least 4 digits", "4桁以上の数字を入力してください"));
+                passcodeStatus.setVisibility(View.VISIBLE);
+                return;
+            }
+            prefManager.setPasscode(code);
+            requestFocusOnHolder();
+            updatePasscodeSectionUi();
+            passcodeStatus.setVisibility(View.GONE);
+        }
+    }
+
+    private void runProxyHealthTest() {
+        if (testingProxy) {
+            return;
+        }
+        syncVisibleInputsToDrafts();
+        if (proxyUrlDraft.length() == 0) {
+            proxyTestStatus.setTextColor(theme.errorText);
+            proxyTestStatus.setText(I18n.tr("Enter Proxy URL first", "プロキシ URL を入力してください"));
+            return;
+        }
+        testingProxy = true;
+        proxyTestStatus.setTextColor(theme.subText);
+        proxyTestStatus.setText(I18n.tr("Checking...", "接続確認中..."));
+
+        final String testUrl = proxyUrlDraft;
+        final String testToken = proxyTokenDraft;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final String res = LlmDispatcher.testProxyHealth(context, testUrl, testToken);
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            testingProxy = false;
+                            proxyTestStatus.setTextColor(theme.text);
+                            proxyTestStatus.setText(res != null && res.length() > 0
+                                    ? res : I18n.tr("Connected OK", "接続 OK"));
+                        }
+                    });
+                } catch (final Throwable t) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            testingProxy = false;
+                            proxyTestStatus.setTextColor(theme.errorText);
+                            String msg = t.getMessage();
+                            proxyTestStatus.setText(msg != null && msg.length() > 0
+                                    ? msg : I18n.tr("Connection failed", "接続失敗"));
+                        }
+                    });
+                }
+            }
+        }, "proxy-health-test").start();
+    }
+
+    private void persistAndClose() {
+        syncVisibleInputsToDrafts();
+
+        ProviderType[] providers = ProviderType.values();
+        for (int i = 0; i < providers.length; i++) {
+            ProviderType p = providers[i];
+            String key = apiKeysDraft.get(p.id);
+            String url = baseUrlsDraft.get(p.id);
+            prefManager.setApiKey(p.id, key != null ? key : "");
+            prefManager.setBaseUrl(p.id, (url != null && url.length() > 0) ? url : p.defaultBaseUrl);
+        }
+
+        savedOnClose = true;
+        I18n.setLanguageMode(languageDraft);
+        prefManager.setLanguageMode(languageDraft);
+        prefManager.setDarkTheme(darkThemeDraft);
+        prefManager.setChatFontSizeSp(chatFontSizeDraft);
+        prefManager.setMaxImageEdgePx(imageMaxEdgeDraft);
+        prefManager.setProxyMode(proxyModeDraft);
+        prefManager.setProxyUrl(proxyUrlDraft);
+        prefManager.setProxyToken(proxyTokenDraft);
+        prefManager.setProxyDelegatedAuth(delegateAuthDraft);
+        prefManager.setProxyBypassLocal(bypassLanDraft);
+
+        if (listener != null) {
+            listener.onSettingsSaved();
+        }
+        dismiss();
+    }
+
+    private TextView createSectionHeader(String title) {
+        TextView tv = new TextView(context);
+        tv.setText(title);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        tv.setTextColor(theme.subText);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ThemeTokens.dp(context, 10);
+        lp.bottomMargin = ThemeTokens.dp(context, 6);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private LinearLayout createSectionCard() {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 12));
+        ThemeTokens.setBg(card, ThemeTokens.makeRoundedBg(context, theme.surface, theme.border, 12, 1));
+        card.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return card;
+    }
+
+    private TextView createFieldLabel(String label) {
+        TextView tv = new TextView(context);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextColor(theme.subText);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ThemeTokens.dp(context, 4);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private EditText createStyledEditText(String hint, String value) {
+        EditText et = new EditText(context);
+        et.setHint(hint);
+        et.setText(value != null ? value : "");
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        et.setTextColor(theme.text);
+        et.setHintTextColor(theme.subText);
+        et.setSingleLine(true);
+        et.setSelectAllOnFocus(false);
+        ThemeTokens.enableHideKeyboardOnEnter(et, focusHolder);
+        et.setPadding(
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 8),
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 8));
+        ThemeTokens.setBg(et, ThemeTokens.makeRoundedBg(context, theme.bg, theme.border, 10, 1));
+        return et;
+    }
+
+    private void applySegmentPillStyle(TextView tv, boolean active) {
+        tv.setTextColor(active ? theme.accentFg : theme.text);
+        ThemeTokens.setBg(tv, ThemeTokens.makeRoundedBg(
+                context,
+                active ? theme.accentBg : theme.surfaceAlt,
+                active ? theme.accentBg : theme.border,
+                10,
+                1));
+    }
+
+    private void updateSegmentPills(TextView[] pills, int[] values, int selectedValue) {
+        if (pills == null || values == null) {
+            return;
+        }
+        for (int i = 0; i < pills.length && i < values.length; i++) {
+            applySegmentPillStyle(pills[i], values[i] == selectedValue);
+        }
+    }
+
+    private TextView createSegmentPill(
+            String text,
+            boolean active,
+            View.OnClickListener clickListener,
+            boolean addRightMargin) {
+        TextView tv = new TextView(context);
+        tv.setText(text);
+        tv.setGravity(Gravity.CENTER);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setPadding(
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 7),
+                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 7));
+        applySegmentPillStyle(tv, active);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        if (addRightMargin) {
+            lp.rightMargin = ThemeTokens.dp(context, 6);
+        }
+        tv.setLayoutParams(lp);
+        tv.setOnClickListener(clickListener);
+        return tv;
+    }
+
+    private void applyToggleBadgeStyle(TextView pill, boolean enabled) {
+        pill.setText(enabled ? "ON" : "OFF");
+        pill.setTextColor(enabled ? theme.accentFg : theme.subText);
+        ThemeTokens.setBg(pill, ThemeTokens.makeRoundedBg(
+                context,
+                enabled ? theme.accentBg : theme.surfaceAlt,
+                enabled ? theme.accentBg : theme.border,
+                12,
+                1));
+    }
+
+    private LinearLayout createToggleRow(
+            String title,
+            String subtitle,
+            boolean enabled,
+            final ToggleCallback toggleCallback) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, ThemeTokens.dp(context, 6), 0, ThemeTokens.dp(context, 6));
+
+        LinearLayout textCol = new LinearLayout(context);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+        TextView t = new TextView(context);
+        t.setText(title);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setTextColor(theme.text);
+        textCol.addView(t);
+
+        TextView s = new TextView(context);
+        s.setText(subtitle);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        s.setTextColor(theme.subText);
+        textCol.addView(s);
+        row.addView(textCol);
+
+        final TextView pill = new TextView(context);
+        pill.setGravity(Gravity.CENTER);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        pill.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        pill.setPadding(
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 5),
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 5));
+        applyToggleBadgeStyle(pill, enabled);
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pLp.leftMargin = ThemeTokens.dp(context, 10);
+        pill.setLayoutParams(pLp);
+        row.addView(pill);
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (toggleCallback != null) {
+                    applyToggleBadgeStyle(pill, toggleCallback.onToggle());
+                }
+            }
+        });
+        return row;
+    }
+
+    private TextView createActionButtonRow(String label, View.OnClickListener onClick, boolean bottomMargin) {
+        TextView btn = new TextView(context);
+        btn.setText(label);
+        btn.setGravity(Gravity.CENTER);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        btn.setTextColor(theme.text);
+        btn.setPadding(
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 9),
+                ThemeTokens.dp(context, 12),
+                ThemeTokens.dp(context, 9));
+        ThemeTokens.setBg(btn, ThemeTokens.makeRoundedBg(
+                context, theme.surfaceAlt, theme.border, 10, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (bottomMargin) {
+            lp.bottomMargin = ThemeTokens.dp(context, 8);
+        }
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(onClick);
+        return btn;
+    }
+}
