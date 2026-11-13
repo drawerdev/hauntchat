@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Companion HTTP-to-HTTPS relay proxy for HauntChat.
 
 Zero external dependencies (Python 3 standard library only).

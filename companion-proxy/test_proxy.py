@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unit and integration tests for companion-proxy/proxy.py (Python 3 stdlib only)."""
 
 from __future__ import annotations

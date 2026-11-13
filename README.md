@@ -109,7 +109,7 @@ HAUNTCHAT_KEY_PASSWORD=...
 ## その他
 
 - 開発に AI を使っています。
-- ライセンス: 未定
+- ライセンス: [GPL-3.0-or-later](LICENSE)。中継（`companion-proxy/`）も同じです。同梱している証明書などの表記は [NOTICE](NOTICE) にあります。
 
 ---
 
@@ -124,4 +124,4 @@ It talks to Google Gemini, OpenRouter, OpenAI-compatible endpoints, OpenAI, Anth
 - **Reporting bugs:** tap "Copy error report" under a failed reply (it contains no API keys, tokens, URLs or chat content) and paste it into [Issues](https://github.com/drawerdev/hauntchat/issues).
 - **Building:** JDK 17+ and Android SDK 36; `./gradlew assembleDebug`. Release signing reads `HAUNTCHAT_KEYSTORE`, `HAUNTCHAT_KEYSTORE_PASSWORD`, `HAUNTCHAT_KEY_ALIAS` and `HAUNTCHAT_KEY_PASSWORD` from `~/.gradle/gradle.properties` or the environment; without them the release APK is left unsigned.
 - AI is used in development.
-- License: not decided yet.
+- License: [GPL-3.0-or-later](LICENSE), including the relay (`companion-proxy/`). Notices for bundled material such as the CA certificates are in [NOTICE](NOTICE).

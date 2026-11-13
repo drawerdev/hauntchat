@@ -1,0 +1,48 @@
+HauntChat
+Copyright (C) 2026 drawerdev
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See the LICENSE file for the full text.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This covers the Android app (app/) and the companion relay (companion-proxy/).
+
+-------------------------------------------------------------------------------
+Third-party material included in this repository
+-------------------------------------------------------------------------------
+
+1. Root CA certificates (app/src/main/assets/cacerts.pem)
+
+   Thirteen public root CA certificates, exported in PEM form from the
+   trusted CA store that ships with the JDK (the "[jdk]" labels in the file).
+   They are bundled so that Android versions which do not know these roots
+   can still verify TLS connections. Each certificate is published by its
+   issuing certificate authority for unrestricted distribution and use in
+   trust stores; the HauntChat license does not apply to them.
+
+     Internet Security Research Group   ISRG Root X1, ISRG Root X2
+     Google Trust Services LLC          GTS Root R1, R2, R3, R4
+     DigiCert Inc                       DigiCert Global Root CA, Global Root G2,
+                                        Global Root G3, Trusted Root G4
+     GlobalSign                         GlobalSign Root CA - R3,
+                                        GlobalSign Root R46, GlobalSign Root E46
+
+2. Gradle Wrapper (gradlew, gradlew.bat, gradle/wrapper/)
+
+   Copyright the original authors (Gradle, Inc.).
+   Licensed under the Apache License, Version 2.0.
+   https://www.apache.org/licenses/LICENSE-2.0
+   Used only to build the app; not included in the APK.
+
+-------------------------------------------------------------------------------
+Build-time and test-only dependencies (downloaded from Maven Central / Google,
+not stored in this repository and not included in the APK)
+-------------------------------------------------------------------------------
+
+   JUnit 4.13.2         Eclipse Public License 1.0   (unit tests only)
+   org.json 20240303    Public Domain                (unit tests only)
+
+The companion relay uses only the Python 3 standard library.

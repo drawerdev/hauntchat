@@ -150,3 +150,11 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 1. **必ず信頼できる家庭内・閉域 LAN 内でのみ使用してください。** ルーターのポート開放等でインターネットへ公開しないでください。
 2. 端末〜プロキシ間は古い Android 互換のため平文 HTTP で通信します。公衆 Wi-Fi など信用できないネットワーク上で使用する場合は、代理認証モードを必ず併用し、VPN（Tailscale / WireGuard 等）越しに接続することを推奨します。
 3. `--allow-local` は同一 LAN 内の Ollama 等への接続用です。クラウドメタデータ IP（`169.254.169.254`）やループバック（`127.0.0.1` / `localhost`）は `--allow-local` 有効時でも常にブロックされます。
+
+---
+
+## ライセンス / License
+
+この中継（`companion-proxy/`）は、アプリと同じ **GPL-3.0-or-later** です。全文はリポジトリの [LICENSE](../LICENSE)、表記は [NOTICE](../NOTICE) にあります。外部のライブラリは使っていません（Python 3 の標準ライブラリだけ）。
+
+The relay (`companion-proxy/`) is licensed under **GPL-3.0-or-later**, the same as the app. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE) at the repository root. It has no third-party dependencies (Python 3 standard library only).
