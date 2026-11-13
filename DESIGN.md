@@ -1,5 +1,5 @@
 # モダン UI 搭載・超広互換 AI / LLM チャットクライアント設計仕様書
-## プロジェクト名（仮）：AI Chat Universal
+## プロジェクト名：HauntChat
 ### 〜 Android 2.3 (API 9: Xperia arc) 〜 Android 16 (API 36) 単一 APK アーキテクチャ 〜
 
 ---
@@ -77,7 +77,7 @@ API 9 での `VerifyError` を防ぐため、高 API 依存コードは物理フ
 
 ```mermaid
 flowchart TD
-    App["AI Chat Universal<br>(RawHttpClient: Socket / SSLSocket + SSE)"] --> Check{"接続モード / OS バージョン"}
+    App["HauntChat<br>(RawHttpClient: Socket / SSLSocket + SSE)"] --> Check{"接続モード / OS バージョン"}
     
     Check -->|"API 21 〜 36<br>(自動: 直接接続 / 任意でプロキシ)"| Direct21["【直接接続モード】<br>OS標準 TLS 1.2/1.3<br>+ 複合 TrustManager (System + PEM)<br>+ HostnameVerifier 明示検証"]
     

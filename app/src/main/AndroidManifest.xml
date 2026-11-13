@@ -30,7 +30,7 @@
 
         <provider
             android:name=".storage.ShareFileProvider"
-            android:authorities="com.aichat.universal.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

@@ -2,12 +2,34 @@ plugins {
     id 'com.android.application'
 }
 
+// Release signing. The keystore and its passwords belong to the owner and never live in this
+// repository: they are read from ~/.gradle/gradle.properties or environment variables.
+//   HAUNTCHAT_KEYSTORE           path to the keystore (e.g. C:\Users\<user>\keys\hauntchat.keystore)
+//   HAUNTCHAT_KEYSTORE_PASSWORD  keystore password
+//   HAUNTCHAT_KEY_ALIAS          key alias
+//   HAUNTCHAT_KEY_PASSWORD       key password
+// When any of them is missing (or the file does not exist), assembleRelease still succeeds and
+// produces an unsigned APK.
+def hauntSigningValue = { String name ->
+    def v = project.findProperty(name)
+    if (v == null) {
+        v = System.getenv(name)
+    }
+    return (v != null && v.toString().trim().length() > 0) ? v.toString().trim() : null
+}
+def releaseKeystorePath = hauntSigningValue('HAUNTCHAT_KEYSTORE')
+def releaseKeystorePassword = hauntSigningValue('HAUNTCHAT_KEYSTORE_PASSWORD')
+def releaseKeyAlias = hauntSigningValue('HAUNTCHAT_KEY_ALIAS')
+def releaseKeyPassword = hauntSigningValue('HAUNTCHAT_KEY_PASSWORD')
+def hasReleaseSigning = releaseKeystorePath != null && releaseKeystorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null && file(releaseKeystorePath).isFile()
+
 android {
-    namespace 'com.aichat.universal'
+    namespace 'io.github.drawerdev.aichat'
     compileSdk 36
 
     defaultConfig {
-        applicationId "com.aichat.universal"
+        applicationId "io.github.drawerdev.aichat"
         minSdk 9
         targetSdk 36
         versionCode 1
@@ -31,6 +53,18 @@ android {
             enableV2Signing true
             enableV3Signing true
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                // v1 (JAR) signing is required below Android 7.0; minSdk is 9.
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
     }
 
     buildTypes {
@@ -38,7 +72,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            // Never fall back to the debug key: without the owner's key the release APK stays unsigned.
+            signingConfig hasReleaseSigning ? signingConfigs.release : null
         }
     }
 

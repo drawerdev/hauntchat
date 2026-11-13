@@ -1,4 +1,4 @@
-# AI Chat Universal — Companion Relay Proxy (`companion-proxy`)
+# HauntChat — Companion Relay Proxy (`companion-proxy`)
 
 Android 2.3〜4.4（API 9〜19）などのレガシー端末から最新の AI API（Google Gemini / Anthropic Claude / OpenAI / OpenRouter / Groq 等）へ安全・高速に接続するための軽量中継プロキシです。
 

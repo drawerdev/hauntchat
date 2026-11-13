@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AI Chat Universal"
+rootProject.name = "HauntChat"
 include(":app")

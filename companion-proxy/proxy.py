@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Companion HTTP-to-HTTPS relay proxy for AI Chat Universal.
+"""Companion HTTP-to-HTTPS relay proxy for HauntChat.
 
 Zero external dependencies (Python 3 standard library only).
 Relays requests from legacy Android devices (API 9-19) over LAN HTTP to modern
@@ -1020,7 +1020,7 @@ def _parse_bool_env(name: str, default: bool = False) -> bool:
 def load_config(argv: Optional[Sequence[str]] = None) -> ProxyConfig:
     """Build ProxyConfig from CLI arguments, environment variables, and optional JSON config."""
     parser = argparse.ArgumentParser(
-        description="AI Chat Universal Companion Relay Proxy (Python 3 stdlib only)"
+        description="HauntChat Companion Relay Proxy (Python 3 stdlib only)"
     )
     parser.add_argument("--host", default=None, help=f"Bind address (default: {DEFAULT_HOST})")
     parser.add_argument("--port", type=int, default=None, help=f"Listen port (default: {DEFAULT_PORT})")
@@ -1170,7 +1170,7 @@ def print_startup_banner(config: ProxyConfig, lan_ips: List[str]) -> None:
     """Print startup URL, token, delegated provider summary, and security notices."""
     line = "=" * 68
     print(line)
-    print("  AI Chat Universal - Companion Relay Proxy")
+    print("  HauntChat - Companion Relay Proxy")
     print(line)
     if lan_ips:
         print("  Proxy URL (enter in Android app settings):")
