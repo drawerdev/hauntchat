@@ -172,19 +172,11 @@ public class SettingsDialog {
         rootContainer.setFocusable(true);
         rootContainer.setFocusableInTouchMode(true);
         rebuildDialogViews();
-        dialog.setContentView(rootContainer);
-
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            DisplayMetrics dm = context.getResources().getDisplayMetrics();
-            int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 500));
-            int height = Math.min((int) (dm.heightPixels * 0.88f), ThemeTokens.dp(context, 700));
-            window.setLayout(width, height);
-        }
+        DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 500));
+        int height = Math.min((int) (dm.heightPixels * 0.88f), ThemeTokens.dp(context, 700));
+        DialogFrame.install(dialog, rootContainer, width, height,
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
         savedOnClose = false;
         dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {

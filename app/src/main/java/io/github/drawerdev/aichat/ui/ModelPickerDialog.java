@@ -116,19 +116,11 @@ public class ModelPickerDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout root = buildContent();
-        dialog.setContentView(root);
-
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
-                            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            DisplayMetrics dm = context.getResources().getDisplayMetrics();
-            int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 480));
-            int height = Math.min((int) (dm.heightPixels * 0.86f), ThemeTokens.dp(context, 640));
-            window.setLayout(width, height);
-        }
+        DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 480));
+        int height = Math.min((int) (dm.heightPixels * 0.86f), ThemeTokens.dp(context, 640));
+        DialogFrame.install(dialog, root, width, height,
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
 
         refreshProviderLabel();
         refreshFetchButtonLabel();
@@ -351,12 +343,16 @@ public class ModelPickerDialog {
         emptyHintText = new TextView(context);
         emptyHintText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         emptyHintText.setTextColor(theme.subText);
-        emptyHintText.setGravity(Gravity.CENTER);
+        emptyHintText.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
         emptyHintText.setPadding(
                 ThemeTokens.dp(context, 12),
-                ThemeTokens.dp(context, 16),
+                ThemeTokens.dp(context, 8),
                 ThemeTokens.dp(context, 12),
-                ThemeTokens.dp(context, 16));
+                ThemeTokens.dp(context, 4));
+        // Shares the leftover height with the list, so when the keyboard shrinks the dialog
+        // this hint gives way and the "Use custom ID" button below stays visible.
+        emptyHintText.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
         emptyHintText.setVisibility(View.GONE);
         root.addView(emptyHintText);
 

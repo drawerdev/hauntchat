@@ -78,19 +78,11 @@ public class SystemPromptDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         rootView = buildContent();
-        dialog.setContentView(rootView);
-
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
-                            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            DisplayMetrics dm = context.getResources().getDisplayMetrics();
-            int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 480));
-            int height = Math.min((int) (dm.heightPixels * 0.80f), ThemeTokens.dp(context, 580));
-            window.setLayout(width, height);
-        }
+        DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int width = Math.min((int) (dm.widthPixels * 0.94f), ThemeTokens.dp(context, 480));
+        int height = Math.min((int) (dm.heightPixels * 0.80f), ThemeTokens.dp(context, 580));
+        DialogFrame.install(dialog, rootView, width, height,
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
 
         reloadPresets();
         showListMode();
