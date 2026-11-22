@@ -1273,10 +1273,7 @@ public class MainActivity extends Activity {
 
         final boolean isNewThread = (currentThread == null);
         if (isNewThread) {
-            String initialTitle = text.length() > 0 ? text : I18n.tr("New Chat", "新しい会話");
-            if (initialTitle.length() > 30) {
-                initialTitle = initialTitle.substring(0, 30) + "...";
-            }
+            String initialTitle = LlmDispatcher.buildLocalTitle(text);
             ChatThread created = new ChatThread(
                     0L, initialTitle, activeProviderId, activeModelId, activeSystemPromptId, now, now);
             created.id = dbHelper.insertThread(created);

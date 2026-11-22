@@ -835,4 +835,33 @@ public class CoreUnitTest {
             I18n.setLanguageMode(I18n.LANG_AUTO);
         }
     }
+
+    @Test
+    public void testLocalTitleFromFirstMessage() {
+        try {
+            I18n.setLanguageMode(I18n.LANG_EN);
+            Assert.assertEquals("New Chat", LlmDispatcher.buildLocalTitle("  \n\n "));
+            Assert.assertEquals("New Chat", LlmDispatcher.buildLocalTitle(null));
+            Assert.assertEquals("Write a ring buffer in Java",
+                    LlmDispatcher.buildLocalTitle("\n## Write a ring buffer in Java\nwith tests please"));
+            Assert.assertEquals("Explain TLS 1.2 on Android 4.1",
+                    LlmDispatcher.buildLocalTitle("Explain TLS 1.2 on Android 4.1. Keep it short."));
+            Assert.assertEquals("Hi. what is this", LlmDispatcher.buildLocalTitle("Hi. what is this"));
+            Assert.assertEquals("Summarize the key design points\u2026",
+                    LlmDispatcher.buildLocalTitle("Summarize the key design points for keeping compatibility"));
+            Assert.assertEquals("\u3053\u3093\u306b\u3061\u306f",
+                    LlmDispatcher.buildLocalTitle("\u3053\u3093\u306b\u3061\u306f\u3002\u4eca\u65e5\u306f"));
+            StringBuilder jp = new StringBuilder();
+            for (int i = 0; i < 40; i++) {
+                jp.append('\u3042');
+            }
+            Assert.assertEquals(jp.substring(0, 32) + "\u2026", LlmDispatcher.buildLocalTitle(jp.toString()));
+            // A surrogate pair (emoji) at the cut is never split.
+            String emoji = "abcdefghijklmnopqrstuvwxyzabcde\uD83D\uDE00tail and more";
+            String et = LlmDispatcher.buildLocalTitle(emoji);
+            Assert.assertFalse(Character.isHighSurrogate(et.charAt(et.length() - 2)));
+        } finally {
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
 }

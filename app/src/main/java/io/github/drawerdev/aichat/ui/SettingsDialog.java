@@ -79,6 +79,7 @@ public class SettingsDialog {
     private String proxyTokenDraft;
     private boolean delegateAuthDraft;
     private boolean bypassLanDraft;
+    private boolean aiTitleDraft;
 
     private final int[] chatFontSizeValues = new int[]{13, 15, 18, 21};
     private TextView chatFontLabel;
@@ -145,6 +146,7 @@ public class SettingsDialog {
         proxyTokenDraft = pToken != null ? pToken : "";
         delegateAuthDraft = prefManager.isProxyDelegatedAuth();
         bypassLanDraft = prefManager.isProxyBypassLocal();
+        aiTitleDraft = prefManager.isAiTitleEnabled();
     }
 
     private static int normalizeChatFontSize(int val) {
@@ -561,6 +563,27 @@ public class SettingsDialog {
         baseUrlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         card.addView(baseUrlInput);
 
+        // Applies to every provider, so it sits below the per-provider fields.
+        LinearLayout aiTitleRow = createToggleRow(
+                I18n.tr("AI-made chat titles", "AI で会話の題を作る"),
+                I18n.tr("Sends one more request after the first reply (paid APIs charge for it). "
+                                + "Off: the title comes from your first message.",
+                        "最初の返事のあとに要求をもう 1 回送ります（有料の API では料金がかかります）。"
+                                + "オフ: 最初の文から題を作ります。"),
+                aiTitleDraft,
+                new ToggleCallback() {
+                    @Override
+                    public boolean onToggle() {
+                        aiTitleDraft = !aiTitleDraft;
+                        return aiTitleDraft;
+                    }
+                });
+        LinearLayout.LayoutParams atLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        atLp.topMargin = ThemeTokens.dp(context, 8);
+        aiTitleRow.setLayoutParams(atLp);
+        card.addView(aiTitleRow);
+
         updateProviderSectionUi();
         updateApiKeyVisibilityUi();
 
@@ -632,8 +655,8 @@ public class SettingsDialog {
 
         String[] modeLabels = new String[]{
                 I18n.tr("Auto", "自動"),
-                I18n.tr("Direct", "常に直接"),
-                I18n.tr("Proxy", "常にプロキシ")
+                I18n.tr("Direct", "直接"),
+                I18n.tr("Proxy", "プロキシ")
         };
         proxyModePills = new TextView[proxyModeValues.length];
         for (int i = 0; i < proxyModeValues.length; i++) {
@@ -700,7 +723,7 @@ public class SettingsDialog {
         card.addView(createToggleRow(
                 I18n.tr("Bypass Proxy for Local LAN", "LAN 内直結バイパス"),
                 I18n.tr("Connect directly to private LAN hosts even in Always Proxy mode",
-                        "「常にプロキシ」時でも LAN 内ローカルアドレスへは直接接続します"),
+                        "「プロキシ」のときも、LAN 内のアドレスへは直接つなぎます"),
                 bypassLanDraft,
                 new ToggleCallback() {
                     @Override
@@ -1121,6 +1144,7 @@ public class SettingsDialog {
         prefManager.setProxyToken(proxyTokenDraft);
         prefManager.setProxyDelegatedAuth(delegateAuthDraft);
         prefManager.setProxyBypassLocal(bypassLanDraft);
+        prefManager.setAiTitleEnabled(aiTitleDraft);
 
         if (listener != null) {
             listener.onSettingsSaved();

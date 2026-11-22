@@ -10,6 +10,7 @@ import io.github.drawerdev.aichat.model.ModelInfo;
 import io.github.drawerdev.aichat.model.ProviderType;
 import io.github.drawerdev.aichat.model.ProxyMode;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
+import io.github.drawerdev.aichat.util.I18n;
 
 import java.io.IOException;
 import java.net.URL;
@@ -32,7 +33,7 @@ public final class LlmDispatcher {
     private static final int MAX_RETRIES = 2;
     private static final long INITIAL_BACKOFF_MS = 1000L;
     private static final long UI_THROTTLE_MS = 64L;
-    private static final int TITLE_FALLBACK_MAX_CHARS = 25;
+    private static final int TITLE_LOCAL_MAX_CHARS = 32;
 
     public static final int STATUS_CONNECTING = 1;
     public static final int STATUS_RETRYING = 2;
@@ -401,8 +402,13 @@ public final class LlmDispatcher {
                               final String firstUserText,
                               final String firstAssistantText,
                               final TitleCallback callback) {
-        final String fallback = buildFallbackTitle(firstUserText);
+        final String fallback = buildLocalTitle(firstUserText);
         final ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
+        if (!prefs.isAiTitleEnabled()) {
+            // Default: no extra request (it would cost money on paid APIs).
+            postTitle(callback, fallback);
+            return;
+        }
 
         executor.execute(new Runnable() {
             @Override
@@ -618,18 +624,65 @@ public final class LlmDispatcher {
         return !cancelToken.isCancelled();
     }
 
-    private static String buildFallbackTitle(String firstUserText) {
-        if (isBlank(firstUserText)) {
-            return "New Chat";
+    /**
+     * Title made on the device from the first message, without any request: the first
+     * non-empty line, leading Markdown marks removed, cut at the end of the first sentence
+     * and kept to about {@value #TITLE_LOCAL_MAX_CHARS} characters (at a word break for
+     * spaced languages). Public for tests.
+     */
+    public static String buildLocalTitle(String firstUserText) {
+        String line = null;
+        if (firstUserText != null) {
+            String[] lines = firstUserText.split("\\r?\\n|\\r");
+            for (int i = 0; i < lines.length; i++) {
+                String t = stripLeadingMarks(lines[i]);
+                if (t.length() > 0) {
+                    line = t;
+                    break;
+                }
+            }
         }
-        String singleLine = firstUserText.replace('\r', ' ').replace('\n', ' ').trim();
-        while (singleLine.contains("  ")) {
-            singleLine = singleLine.replace("  ", " ");
+        if (line == null) {
+            return I18n.tr("New Chat", "新しい会話");
         }
-        if (singleLine.length() <= TITLE_FALLBACK_MAX_CHARS) {
-            return singleLine;
+        line = line.replace('\t', ' ');
+        while (line.contains("  ")) {
+            line = line.replace("  ", " ");
         }
-        return singleLine.substring(0, TITLE_FALLBACK_MAX_CHARS) + "...";
+        // End of the first sentence, unless that leaves too little to say anything.
+        int end = -1;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\u3002' || c == '\uFF01' || c == '\uFF1F' || c == '\uFF0E') {
+                end = i; // 。！？．
+                break;
+            }
+            if ((c == '.' || c == '!' || c == '?') && (i + 1 == line.length() || line.charAt(i + 1) == ' ')) {
+                end = i;
+                break;
+            }
+        }
+        if (end >= 4) {
+            line = line.substring(0, end).trim();
+        }
+        if (line.codePointCount(0, line.length()) <= TITLE_LOCAL_MAX_CHARS) {
+            return line;
+        }
+        int cut = line.offsetByCodePoints(0, TITLE_LOCAL_MAX_CHARS);
+        int space = line.lastIndexOf(' ', cut);
+        if (space >= cut / 2) {
+            cut = space;
+        }
+        return line.substring(0, cut).trim() + "\u2026";
+    }
+
+    private static String stripLeadingMarks(String s) {
+        String t = s.trim();
+        int i = 0;
+        while (i < t.length() && "#>*-+`\u3000 ".indexOf(t.charAt(i)) >= 0) {
+            i++;
+        }
+        return t.substring(i).trim();
     }
 
     private static String cleanGeneratedTitle(String raw) {

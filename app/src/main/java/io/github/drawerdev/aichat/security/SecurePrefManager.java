@@ -39,6 +39,7 @@ public final class SecurePrefManager {
     private static final String KEY_PROXY_TOKEN = "proxy_token";
     private static final String KEY_PROXY_DELEGATED_AUTH = "proxy_delegated_auth";
     private static final String KEY_PROXY_BYPASS_LOCAL = "proxy_bypass_local";
+    private static final String KEY_AI_TITLES = "ai_titles";
     private static final String KEY_DARK_THEME = "dark_theme";
     private static final String KEY_UNTESTED_NOTICE_PREFIX = "untested_notice_shown_";
     private static final String KEY_MAX_IMAGE_EDGE_PX = "max_image_edge_px";
@@ -233,6 +234,15 @@ public final class SecurePrefManager {
 
     public void setProxyDelegatedAuth(boolean enabled) {
         prefs.edit().putBoolean(KEY_PROXY_DELEGATED_AUTH, enabled).apply();
+    }
+
+    /** Off by default: an AI-made title costs one more request after the first reply. */
+    public boolean isAiTitleEnabled() {
+        return prefs.getBoolean(KEY_AI_TITLES, false);
+    }
+
+    public void setAiTitleEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_AI_TITLES, enabled).apply();
     }
 
     public boolean isProxyBypassLocal() {
