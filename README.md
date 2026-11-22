@@ -22,7 +22,7 @@ Copies from anywhere else may be fake.
 
 On Android 2.x–4.x, download the APK on a PC or another phone, then copy it to the device.
 
-## Supported range
+## Designed for
 
 | | |
 |---|---|
@@ -73,11 +73,22 @@ report it (see "Report a problem").
 | `android.permission.INTERNET` | To send your messages to the AI provider you chose (or to your relay) and receive the replies. |
 | `android.permission.WRITE_EXTERNAL_STORAGE` (Android 4.3 and older only) | To save exported chat history to the Downloads folder. Not requested on Android 4.4 and later. |
 
-## Tested on
+## Tested by the author
 
-| Device | Android | Date |
-|---|---|---|
-| | | |
+| Device | Android | How | What was checked | Date |
+|---|---|---|---|---|
+| Emulator | 2.3.7 | emulator | Install, launch and the screens (English and Japanese, dark and light themes). Through the relay on a PC: the relay test (`/health`), fetching the model list, and a streamed reply from a local test server that stands in for an OpenAI-compatible API (no real AI provider and no API key were used). Error messages for a server error and for a relay that is not running. "Copy error report". The "Untested" mark and its one-time notice. | 2026-11 |
+
+Real phones will be added here after the author checks them.
+Not checked on a real phone yet: anything on Android 2.x. Android 3.x has not been checked at all.
+
+## Reports from users
+
+| Device | Android | Result | Report | Date |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+Does it work on your phone? Tell us with the "Device report" issue form, or the form at <https://drawerdev.github.io/>.
 
 ## Build
 
@@ -153,7 +164,7 @@ Android 2.3（API 9）から Android 16（API 36）まで、1 本の APK で動�
 
 Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、端末へ送ってください。
 
-## 対応範囲
+## 設計の対象
 
 | | |
 |---|---|
@@ -200,11 +211,22 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 | `android.permission.INTERNET` | 選んだ AI の会社（か中継）へメッセージを送り、返事を受け取るため。 |
 | `android.permission.WRITE_EXTERNAL_STORAGE`（Android 4.3 以前だけ） | 書き出した会話の履歴を「Download」フォルダに保存するため。Android 4.4 以降では求めません。 |
 
-## 動作確認済み
+## 作者が確かめた範囲
 
-| 機種 | Android | 日付 |
-|---|---|---|
-| | | |
+| 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
+|---|---|---|---|---|
+| エミュレーター | 2.3.7 | エミュレーター | 入れる、起動、画面（日本語と英語、暗い表示と明るい表示）。PC の中継を通して: 中継の接続テスト（`/health`）、モデルの一覧の取得、OpenAI 互換の API の代わりに手元で立てた試験用のサーバーからの返事（少しずつ表示）。本物の AI の会社と API キーは使っていません。サーバーのエラーと、中継が動いていないときの知らせ。「エラー報告をコピー」。「未確認」の印と、最初に一度だけ出る知らせ | 2026-11 |
+
+実機は、作者が確かめてからここに足します。
+実機ではまだ確かめていないもの: Android 2.x のすべて。Android 3.x は、まったく確かめていません。
+
+## 利用者の報告
+
+| 機種 | Android | 結果 | 報告 | 日付 |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+お使いの端末で動きましたか？ Issue の「動作の報告」か、<https://drawerdev.github.io/> のフォームで知らせてください。
 
 ## ビルド
 
