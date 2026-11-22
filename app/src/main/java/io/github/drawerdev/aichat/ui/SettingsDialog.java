@@ -11,6 +11,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -555,7 +556,7 @@ public class SettingsDialog {
         keyRow.addView(toggleApiKeyVisBtn);
         card.addView(keyRow);
 
-        card.addView(createFieldLabel("Base URL"));
+        card.addView(createFieldLabel(I18n.tr("Base URL", "ベース URL")));
         baseUrlInput = createStyledEditText("", "");
         baseUrlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         card.addView(baseUrlInput);
@@ -665,15 +666,23 @@ public class SettingsDialog {
         card.addView(proxyUrlInput);
 
         card.addView(createFieldLabel(I18n.tr("Proxy Token (X-Proxy-Token)", "プロキシトークン (X-Proxy-Token)")));
-        proxyTokenInput = createStyledEditText(
-                I18n.tr("Token printed by companion-proxy", "companion-proxy 起動時のトークン"),
-                proxyTokenDraft);
+        // The explanation goes in a wrapping line under the field: a long hint in a
+        // single-line EditText was cut mid-word on Android 2.3.
+        proxyTokenInput = createStyledEditText("", proxyTokenDraft);
         proxyTokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        card.addView(proxyTokenInput);
+        TextView tokenHelp = new TextView(context);
+        tokenHelp.setText(I18n.tr(
+                "The token companion-proxy shows when it starts on the PC.",
+                "PC で companion-proxy を起動したときに表示されるトークンです。"));
+        tokenHelp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tokenHelp.setTextColor(theme.subText);
         LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ptLp.topMargin = ThemeTokens.dp(context, 4);
         ptLp.bottomMargin = ThemeTokens.dp(context, 10);
-        proxyTokenInput.setLayoutParams(ptLp);
-        card.addView(proxyTokenInput);
+        tokenHelp.setLayoutParams(ptLp);
+        card.addView(tokenHelp);
 
         card.addView(createToggleRow(
                 I18n.tr("Delegated Auth Mode (Recommended)", "代理認証モード（推奨）"),
@@ -729,16 +738,17 @@ public class SettingsDialog {
             }
         });
         testRow.addView(testBtn);
+        card.addView(testRow);
 
+        // Full width under the button so longer results and hints wrap at word breaks.
         proxyTestStatus = new TextView(context);
         proxyTestStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         proxyTestStatus.setTextColor(theme.subText);
         LinearLayout.LayoutParams ptsLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-        ptsLp.leftMargin = ThemeTokens.dp(context, 10);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ptsLp.topMargin = ThemeTokens.dp(context, 6);
         proxyTestStatus.setLayoutParams(ptsLp);
-        testRow.addView(proxyTestStatus);
-        card.addView(testRow);
+        card.addView(proxyTestStatus);
 
         parent.addView(card);
     }
@@ -1205,10 +1215,14 @@ public class SettingsDialog {
         tv.setText(text);
         tv.setGravity(Gravity.CENTER);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        // Pills share the row equally; on narrow 2.3 screens 10dp side padding split
+        // "Medium" over two lines. Keep labels on one line and trim the padding.
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
         tv.setPadding(
-                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 4),
                 ThemeTokens.dp(context, 7),
-                ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 4),
                 ThemeTokens.dp(context, 7));
         applySegmentPillStyle(tv, active);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

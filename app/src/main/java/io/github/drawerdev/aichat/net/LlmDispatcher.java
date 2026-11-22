@@ -216,7 +216,7 @@ public final class LlmDispatcher {
             if (state.receivedAnyChunk) {
                 String msg = state.errorMessage != null
                         ? state.errorMessage
-                        : buildErrorMessage(state.statusCode, state.errorBody, state.exception);
+                        : buildErrorMessage(state.statusCode, state.errorBody, state.exception, routing.useProxy);
                 accumulator.setHttpStatus(state.statusCode);
                 accumulator.finishError(msg, true);
                 return;
@@ -235,7 +235,7 @@ public final class LlmDispatcher {
 
             String finalMsg = state.errorMessage != null
                     ? state.errorMessage
-                    : buildErrorMessage(state.statusCode, state.errorBody, state.exception);
+                    : buildErrorMessage(state.statusCode, state.errorBody, state.exception, routing.useProxy);
             accumulator.setHttpStatus(state.statusCode);
             accumulator.finishError(finalMsg, false);
             return;
@@ -315,7 +315,12 @@ public final class LlmDispatcher {
                     }
                     continue;
                 }
-                throw new IOException(ProviderAdapter.extractErrorMessage(response.statusCode, response.body));
+                String proxyMsg = routing.useProxy
+                        ? ProxyMessages.explainProxyError(response.statusCode, response.body) : null;
+                throw new HttpStatusException(proxyMsg != null ? proxyMsg
+                        : ProviderAdapter.extractErrorMessage(response.statusCode, response.body));
+            } catch (HttpStatusException statusEx) {
+                throw statusEx;
             } catch (IOException ioEx) {
                 if (attempt < maxFetchRetries && !(ioEx instanceof SSLException)) {
                     try {
@@ -325,6 +330,10 @@ public final class LlmDispatcher {
                         throw ioEx;
                     }
                     continue;
+                }
+                if (routing.useProxy && ProxyMessages.isUnreachable(ioEx)) {
+                    String base = ioEx.getMessage() != null ? ioEx.getMessage() : ioEx.getClass().getSimpleName();
+                    throw new IOException(ProxyMessages.withUnreachableHint(base, ioEx), ioEx);
                 }
                 throw ioEx;
             }
@@ -371,12 +380,18 @@ public final class LlmDispatcher {
         if (!isBlank(proxyToken)) {
             headers.put("X-Proxy-Token", proxyToken.trim());
         }
-        RawHttpClient.HttpResponse response = client.executeJsonRequest(
-                "GET", healthUrl, headers, null, 5000, 5000);
+        RawHttpClient.HttpResponse response;
+        try {
+            response = client.executeJsonRequest("GET", healthUrl, headers, null, 5000, 5000);
+        } catch (IOException e) {
+            if (ProxyMessages.isUnreachable(e)) {
+                String base = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                throw new IOException(ProxyMessages.withUnreachableHint(base, e), e);
+            }
+            throw e;
+        }
         if (response.isSuccessful()) {
-            return response.body.trim().length() > 0
-                    ? response.body.trim()
-                    : ("OK (HTTP " + response.statusCode + ")");
+            return ProxyMessages.summarizeHealth(response.body);
         }
         throw new IOException(ProviderAdapter.extractErrorMessage(response.statusCode, response.body));
     }
@@ -491,18 +506,37 @@ public final class LlmDispatcher {
             return direct;
         }
 
+        return buildProxyHeaders(adapter, provider, apiKey, targetUrl,
+                routing.proxyToken, routing.delegatedAuth, hasJsonBody);
+    }
+
+    /**
+     * Headers for a request sent through companion-proxy. Public so it can be unit tested.
+     * <p>
+     * With delegated auth the API key never leaves the device: the adapter's headers are built
+     * without it (provider headers such as {@code anthropic-version} are kept). For providers
+     * that need a key, {@code X-Delegated-Auth: 1} asks the proxy to add the key stored on the
+     * PC, and the proxy answers with a clear error when it has none. Providers that work
+     * without a key (OpenAI Compatible, Ollama) do not send the header, so the proxy adds its
+     * key only when it has one and otherwise passes the request through.
+     */
+    public static Map<String, String> buildProxyHeaders(ProviderAdapter adapter,
+                                                        ProviderType provider,
+                                                        String apiKey,
+                                                        String targetUrl,
+                                                        String proxyToken,
+                                                        boolean delegatedAuth,
+                                                        boolean hasJsonBody) {
         Map<String, String> headers = new LinkedHashMap<String, String>();
-        if (!routing.delegatedAuth) {
-            Map<String, String> adapterHeaders = adapter.buildHeaders(apiKey);
-            headers.putAll(adapterHeaders);
-        } else if (hasJsonBody) {
-            headers.put("Content-Type", "application/json; charset=UTF-8");
-        }
+        headers.putAll(adapter.buildHeaders(delegatedAuth ? null : apiKey));
         if (!hasJsonBody) {
             headers.remove("Content-Type");
         }
-        if (!isBlank(routing.proxyToken)) {
-            headers.put("X-Proxy-Token", routing.proxyToken.trim());
+        if (delegatedAuth && provider.requiresKey) {
+            headers.put("X-Delegated-Auth", "1");
+        }
+        if (!isBlank(proxyToken)) {
+            headers.put("X-Proxy-Token", proxyToken.trim());
         }
         headers.put("X-Provider-Id", provider.id);
         headers.put("X-Target-URL", targetUrl);
@@ -538,6 +572,20 @@ public final class LlmDispatcher {
             return !(e instanceof SSLException);
         }
         return false;
+    }
+
+    private static String buildErrorMessage(int statusCode, String errorBody, Exception e,
+                                            boolean viaProxy) {
+        if (viaProxy) {
+            String proxyMsg = ProxyMessages.explainProxyError(statusCode, errorBody);
+            if (proxyMsg != null) {
+                return proxyMsg;
+            }
+            if (statusCode <= 0) {
+                return ProxyMessages.withUnreachableHint(buildErrorMessage(statusCode, errorBody, e), e);
+            }
+        }
+        return buildErrorMessage(statusCode, errorBody, e);
     }
 
     private static String buildErrorMessage(int statusCode, String errorBody, Exception e) {
@@ -667,6 +715,13 @@ public final class LlmDispatcher {
                 callback.onTitle(title);
             }
         });
+    }
+
+    /** An HTTP error answer: not retried as a network failure and never given the "proxy unreachable" hint. */
+    private static final class HttpStatusException extends IOException {
+        HttpStatusException(String message) {
+            super(message);
+        }
     }
 
     private static final class RoutingConfig {

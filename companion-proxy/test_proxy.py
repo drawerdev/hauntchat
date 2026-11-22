@@ -564,6 +564,35 @@ class CompanionProxyTest(unittest.TestCase):
         )
         self.assertEqual(status, 401)
         self.assertEqual(len(self.upstream_state.requests), 0)
+        payload = json.loads(data.decode("utf-8"))
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["code"], "delegated_key_missing")
+        self.assertEqual(payload["provider"], "openai")
+        self.assertEqual(payload["env"], "OPENAI_API_KEY")
+        self.assertIn("OPENAI_API_KEY", payload["error"])
+
+    def test_app_style_delegated_request_without_client_key(self) -> None:
+        # What HauntChat sends in delegated mode: X-Delegated-Auth + X-Provider-Id, no key.
+        _, port, token = self._start_proxy(api_keys={"anthropic": "SERVER_KEY"})
+        status, _, _ = self._request(
+            port,
+            "POST",
+            "/proxy",
+            headers={
+                "X-Proxy-Token": token,
+                "X-Target-URL": f"https://api.anthropic.com:{self.mock_https_port}/v1/messages",
+                "X-Provider-Id": "anthropic",
+                "X-Delegated-Auth": "1",
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            },
+            body=b"{}",
+        )
+        self.assertEqual(status, 200)
+        up_hdrs = {k.lower(): v for k, v in self.upstream_state.requests[-1]["headers"].items()}
+        self.assertEqual(up_hdrs["x-api-key"], "SERVER_KEY")
+        self.assertEqual(up_hdrs["anthropic-version"], "2023-06-01")
+        self.assertNotIn("x-delegated-auth", up_hdrs)
 
     def test_prefer_delegated_overrides_client_key_without_flag(self) -> None:
         _, port, token = self._start_proxy(

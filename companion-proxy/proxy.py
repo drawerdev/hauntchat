@@ -134,10 +134,17 @@ TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
 class SsrfError(Exception):
     """Raised when a target URL violates SSRF security rules."""
 
-    def __init__(self, status_code: int, message: str) -> None:
+    def __init__(self, status_code: int, message: str, extra: Optional[Dict[str, str]] = None) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.message = message
+        # Machine-readable fields (e.g. {"code": "delegated_key_missing"}) added to the JSON reply.
+        self.extra: Dict[str, str] = dict(extra) if extra else {}
+
+    def to_json(self) -> Dict[str, object]:
+        body: Dict[str, object] = {"ok": False, "error": self.message}
+        body.update(self.extra)
+        return body
 
 
 @dataclass
@@ -473,9 +480,13 @@ def build_upstream_headers(
 
     if explicit_delegated:
         if not provider_id or not delegated_key:
+            env_name = PROVIDER_SPECS[provider_id][0][0] if provider_id else ""
+            hint = f" Set {env_name} on the PC and restart companion-proxy." if env_name else ""
             raise SsrfError(
                 401,
-                f"Delegated auth requested but no API key is configured for provider '{provider_id or 'unknown'}'",
+                "Delegated auth requested but no API key is configured on the PC for provider "
+                f"'{provider_id or 'unknown'}'.{hint}",
+                {"code": "delegated_key_missing", "provider": provider_id or "unknown", "env": env_name},
             )
         use_delegated = True
     elif config.prefer_delegated and delegated_key:
@@ -806,7 +817,7 @@ class CompanionProxyHandler(BaseHTTPRequestHandler):
                 resolver=cfg.resolver,
             )
         except SsrfError as exc:
-            self._send_json(exc.status_code, {"ok": False, "error": exc.message})
+            self._send_json(exc.status_code, exc.to_json())
             return
 
         method = self.headers.get("X-Target-Method", default_method).strip().upper()
@@ -826,7 +837,7 @@ class CompanionProxyHandler(BaseHTTPRequestHandler):
                 content_length=len(body),
             )
         except SsrfError as exc:
-            self._send_json(exc.status_code, {"ok": False, "error": exc.message})
+            self._send_json(exc.status_code, exc.to_json())
             return
 
         upstream_conn: Optional[http.client.HTTPConnection] = None

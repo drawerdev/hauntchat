@@ -17,6 +17,24 @@ import io.github.drawerdev.aichat.util.I18n;
 public final class ProviderLabels {
     private ProviderLabels() {}
 
+    /**
+     * Provider name in the UI language. Brand names stay as they are; only the descriptive
+     * parts ("Compatible", "LAN") are translated. Error reports keep {@link ProviderType#displayName}.
+     */
+    public static String name(ProviderType p) {
+        if (p == null) {
+            return "";
+        }
+        switch (p) {
+            case OPENAI_COMPAT:
+                return I18n.tr(p.displayName, "OpenAI 互換");
+            case OLLAMA:
+                return I18n.tr(p.displayName, "Ollama（LAN）");
+            default:
+                return p.displayName;
+        }
+    }
+
     public static String untestedTag() {
         return I18n.tr("Untested", "未確認");
     }
@@ -27,9 +45,9 @@ public final class ProviderLabels {
             return "";
         }
         if (p.authorVerified) {
-            return p.displayName;
+            return name(p);
         }
-        return p.displayName + I18n.tr(" (" + untestedTag() + ")", "（" + untestedTag() + "）");
+        return name(p) + I18n.tr(" (" + untestedTag() + ")", "（" + untestedTag() + "）");
     }
 
     /**
@@ -41,9 +59,9 @@ public final class ProviderLabels {
             return "";
         }
         if (p.authorVerified) {
-            return p.displayName;
+            return name(p);
         }
-        SpannableStringBuilder sb = new SpannableStringBuilder(p.displayName);
+        SpannableStringBuilder sb = new SpannableStringBuilder(name(p));
         sb.append("  ");
         int start = sb.length();
         sb.append(untestedTag());
@@ -56,7 +74,7 @@ public final class ProviderLabels {
     }
 
     public static String untestedNoticeMessage(ProviderType p) {
-        String name = p != null ? p.displayName : "";
+        String name = name(p);
         return I18n.tr(
                 "The author has not tried HauntChat with " + name + " yet. "
                         + "If it does not work, please report it.",

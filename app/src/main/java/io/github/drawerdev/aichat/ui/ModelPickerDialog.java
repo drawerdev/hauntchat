@@ -1,9 +1,7 @@
 package io.github.drawerdev.aichat.ui;
 
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -25,6 +23,7 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.drawerdev.aichat.model.ModelInfo;
@@ -339,8 +338,8 @@ public class ModelPickerDialog {
         statusText = new TextView(context);
         statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         statusText.setTextColor(theme.subText);
-        statusText.setSingleLine(true);
-        statusText.setEllipsize(TextUtils.TruncateAt.END);
+        // Errors such as "the PC proxy has no key for X; set Y" must be readable in full.
+        statusText.setMaxLines(5);
         statusText.setVisibility(View.GONE);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -430,21 +429,96 @@ public class ModelPickerDialog {
                 checkedIndex = i + 1;
             }
         }
-        new AlertDialog.Builder(context)
-                .setTitle(I18n.tr("Select Provider", "プロバイダを選択"))
-                .setSingleChoiceItems(labels, checkedIndex, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface chooser, int which) {
-                        selectedFilterProvider = (which == 0) ? null : providers[which - 1];
-                        refreshProviderLabel();
-                        refreshFetchButtonLabel();
-                        rebuildVisibleList();
-                        maybeAutoFetchForActiveProvider();
-                        chooser.dismiss();
-                    }
-                })
-                .setNegativeButton(I18n.tr("Cancel", "キャンセル"), null)
-                .show();
+        // A themed dialog instead of AlertDialog.setSingleChoiceItems: on Android 2.3 the
+        // system list is drawn on a bright white panel that clashes with the dark theme.
+        final Dialog chooser = new Dialog(context);
+        chooser.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = ThemeTokens.dp(context, 14);
+        box.setPadding(pad, pad, pad, pad);
+        ThemeTokens.setBg(box, ThemeTokens.makeRoundedBg(context, theme.bg, theme.border, 16, 1));
+
+        TextView title = new TextView(context);
+        title.setText(I18n.tr("Select Provider", "プロバイダを選択"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        title.setTextColor(theme.text);
+        title.setPadding(0, 0, 0, ThemeTokens.dp(context, 8));
+        box.addView(title);
+
+        for (int i = 0; i < labels.length; i++) {
+            final int which = i;
+            boolean checked = i == checkedIndex;
+            TextView row = new TextView(context);
+            row.setText(labels[i]);
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            row.setTextColor(checked ? theme.accentFg : theme.text);
+            row.setPadding(
+                    ThemeTokens.dp(context, 12),
+                    ThemeTokens.dp(context, 10),
+                    ThemeTokens.dp(context, 12),
+                    ThemeTokens.dp(context, 10));
+            ThemeTokens.setBg(row, ThemeTokens.makeRoundedBg(
+                    context,
+                    checked ? theme.accentBg : theme.surfaceAlt,
+                    checked ? theme.accentBg : theme.border,
+                    10,
+                    1));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = ThemeTokens.dp(context, 6);
+            row.setLayoutParams(rowLp);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectedFilterProvider = (which == 0) ? null : providers[which - 1];
+                    refreshProviderLabel();
+                    refreshFetchButtonLabel();
+                    rebuildVisibleList();
+                    maybeAutoFetchForActiveProvider();
+                    chooser.dismiss();
+                }
+            });
+            box.addView(row);
+        }
+
+        TextView cancel = new TextView(context);
+        cancel.setText(I18n.tr("Cancel", "キャンセル"));
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        cancel.setTextColor(theme.subText);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(0, ThemeTokens.dp(context, 12), 0, ThemeTokens.dp(context, 4));
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooser.dismiss();
+            }
+        });
+        box.addView(cancel);
+
+        ScrollView scroll = new ScrollView(context);
+        scroll.addView(box);
+        chooser.setContentView(scroll);
+        Window window = chooser.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = context.getResources().getDisplayMetrics();
+            window.setLayout(Math.min((int) (dm.widthPixels * 0.86f), ThemeTokens.dp(context, 400)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        chooser.show();
+    }
+
+    /** "1 model loaded" / "3 models loaded" / "モデル 3 個を取得しました". Public for tests. */
+    public static String modelsLoadedText(int count) {
+        if (count == 0) {
+            return I18n.tr("No models found", "モデルは見つかりませんでした");
+        }
+        return I18n.tr(
+                count + (count == 1 ? " model loaded" : " models loaded"),
+                "モデル " + count + " 個を取得しました");
     }
 
     private void refreshProviderLabel() {
@@ -521,7 +595,7 @@ public class ModelPickerDialog {
         final ProviderType target = resolveFetchTargetProvider();
         isFetching = true;
         refreshFetchButtonLabel();
-        showStatus(I18n.tr("Connecting to ", "接続中: ") + target.displayName + "...", false);
+        showStatus(I18n.tr("Connecting to ", "接続中: ") + ProviderLabels.name(target) + "...", false);
 
         new Thread(new Runnable() {
             @Override
@@ -535,11 +609,11 @@ public class ModelPickerDialog {
                             refreshFetchButtonLabel();
                             if (fetched != null) {
                                 fetchedCache.put(target.id, fetched);
-                                showStatus(target.displayName + ": "
-                                        + fetched.size() + I18n.tr(" models loaded", "件取得しました"), false);
+                                showStatus(ProviderLabels.name(target) + ": "
+                                        + modelsLoadedText(fetched.size()), false);
                             } else {
-                                showStatus(target.displayName + ": "
-                                        + I18n.tr("0 models", "0件でした"), false);
+                                showStatus(ProviderLabels.name(target) + ": "
+                                        + modelsLoadedText(0), false);
                             }
                             rebuildVisibleList();
                         }
@@ -588,7 +662,8 @@ public class ModelPickerDialog {
             if (q.length() == 0
                     || containsIgnoreCase(m.displayName, q)
                     || containsIgnoreCase(m.id, q)
-                    || containsIgnoreCase(ProviderType.fromId(m.providerId).displayName, q)) {
+                    || containsIgnoreCase(ProviderType.fromId(m.providerId).displayName, q)
+                    || containsIgnoreCase(ProviderLabels.name(ProviderType.fromId(m.providerId)), q)) {
                 visibleModels.add(m);
                 if (q.length() > 0 && m.id != null && m.id.equalsIgnoreCase(searchQuery)
                         && target.id.equals(m.providerId)) {
@@ -632,7 +707,7 @@ public class ModelPickerDialog {
                         12,
                         primary ? 0 : 1));
                 customModelBtn.setText(I18n.tr("Use custom ID: ", "カスタムIDを使用: ")
-                        + searchQuery + " (" + target.displayName + ")");
+                        + searchQuery + " (" + ProviderLabels.name(target) + ")");
             } else {
                 customModelBtn.setVisibility(View.GONE);
             }

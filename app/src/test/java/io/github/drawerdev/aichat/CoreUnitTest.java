@@ -724,4 +724,115 @@ public class CoreUnitTest {
         out.write("\r\n".getBytes("UTF-8"));
         out.flush();
     }
+
+    @Test
+    public void testProxyHeadersDelegatedAuth() {
+        String target = "https://api.anthropic.com/v1/messages";
+        java.util.Map<String, String> h = LlmDispatcher.buildProxyHeaders(
+                ProviderAdapter.forProvider(ProviderType.ANTHROPIC), ProviderType.ANTHROPIC,
+                "sk-test-not-real", target, " tok ", true, true);
+        Assert.assertEquals("1", h.get("X-Delegated-Auth"));
+        Assert.assertNull(h.get("x-api-key"));
+        Assert.assertEquals("2023-06-01", h.get("anthropic-version"));
+        Assert.assertEquals("tok", h.get("X-Proxy-Token"));
+        Assert.assertEquals("anthropic", h.get("X-Provider-Id"));
+        Assert.assertEquals(target, h.get("X-Target-URL"));
+        Assert.assertNotNull(h.get("Content-Type"));
+        for (String v : h.values()) {
+            Assert.assertFalse(v.contains("sk-test-not-real"));
+        }
+
+        // Pass-through: the key is sent and no delegation is asked for.
+        h = LlmDispatcher.buildProxyHeaders(
+                ProviderAdapter.forProvider(ProviderType.OPENAI), ProviderType.OPENAI,
+                "sk-test-not-real", "https://api.openai.com/v1/models", "", false, false);
+        Assert.assertNull(h.get("X-Delegated-Auth"));
+        Assert.assertEquals("Bearer sk-test-not-real", h.get("Authorization"));
+        Assert.assertNull(h.get("Content-Type"));
+        Assert.assertNull(h.get("X-Proxy-Token"));
+
+        // Keyless-capable provider: key withheld, but no explicit delegation (proxy may pass through).
+        h = LlmDispatcher.buildProxyHeaders(
+                ProviderAdapter.forProvider(ProviderType.OPENAI_COMPAT), ProviderType.OPENAI_COMPAT,
+                "sk-test-not-real", "https://example.com/v1/chat/completions", "", true, true);
+        Assert.assertNull(h.get("X-Delegated-Auth"));
+        Assert.assertNull(h.get("Authorization"));
+    }
+
+    @Test
+    public void testProxyHealthSummary() {
+        try {
+            I18n.setLanguageMode(I18n.LANG_EN);
+            Assert.assertEquals("Connected · keys on the PC: 2 (gemini, openai)",
+                    io.github.drawerdev.aichat.net.ProxyMessages.summarizeHealth(
+                            "{\"ok\":true,\"delegated_providers\":[\"gemini\",\"openai\"],\"allow_local\":false}"));
+            Assert.assertEquals("Connected · no API keys on the PC",
+                    io.github.drawerdev.aichat.net.ProxyMessages.summarizeHealth(
+                            "{\"ok\":true,\"delegated_providers\":[]}"));
+            Assert.assertEquals("Connected",
+                    io.github.drawerdev.aichat.net.ProxyMessages.summarizeHealth("not json"));
+            I18n.setLanguageMode(I18n.LANG_JA);
+            Assert.assertEquals("つながりました・PC のキー 1 個（openai）",
+                    io.github.drawerdev.aichat.net.ProxyMessages.summarizeHealth(
+                            "{\"ok\":true,\"delegated_providers\":[\"openai\"]}"));
+        } finally {
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
+
+    @Test
+    public void testProxyUnreachableHintAndKeyMissing() {
+        try {
+            I18n.setLanguageMode(I18n.LANG_EN);
+            Assert.assertTrue(io.github.drawerdev.aichat.net.ProxyMessages.isUnreachable(
+                    new java.net.ConnectException("failed to connect to /192.168.1.15 (port 8787): connect failed: ECONNREFUSED")));
+            Assert.assertTrue(io.github.drawerdev.aichat.net.ProxyMessages.isUnreachable(
+                    new java.net.SocketTimeoutException("connect timed out")));
+            Assert.assertTrue(io.github.drawerdev.aichat.net.ProxyMessages.isUnreachable(
+                    new IOException("wrapped", new java.net.ConnectException("x"))));
+            Assert.assertFalse(io.github.drawerdev.aichat.net.ProxyMessages.isUnreachable(
+                    new IOException("HTTP 500: boom")));
+            Assert.assertFalse(io.github.drawerdev.aichat.net.ProxyMessages.isUnreachable(null));
+            String msg = io.github.drawerdev.aichat.net.ProxyMessages.withUnreachableHint(
+                    "Connection refused", new java.net.ConnectException("Connection refused"));
+            Assert.assertTrue(msg.startsWith("Connection refused\n"));
+            Assert.assertTrue(msg.contains("companion-proxy is running"));
+            Assert.assertEquals("HTTP 500", io.github.drawerdev.aichat.net.ProxyMessages.withUnreachableHint(
+                    "HTTP 500", new IOException("HTTP 500")));
+
+            String body = "{\"ok\":false,\"error\":\"Delegated auth requested but no API key\","
+                    + "\"code\":\"delegated_key_missing\",\"provider\":\"openai\",\"env\":\"OPENAI_API_KEY\"}";
+            String explained = io.github.drawerdev.aichat.net.ProxyMessages.explainProxyError(401, body);
+            Assert.assertNotNull(explained);
+            Assert.assertTrue(explained.contains("OPENAI_API_KEY"));
+            Assert.assertTrue(explained.contains("openai"));
+            Assert.assertNull(io.github.drawerdev.aichat.net.ProxyMessages.explainProxyError(
+                    401, "{\"error\":{\"message\":\"Invalid API key\"}}"));
+            Assert.assertNull(io.github.drawerdev.aichat.net.ProxyMessages.explainProxyError(500, "oops"));
+            I18n.setLanguageMode(I18n.LANG_JA);
+            Assert.assertTrue(io.github.drawerdev.aichat.net.ProxyMessages.unreachableHint().contains("PC の中継"));
+        } finally {
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
+
+    @Test
+    public void testModelsLoadedPluralAndLocalizedProviderNames() {
+        try {
+            I18n.setLanguageMode(I18n.LANG_EN);
+            Assert.assertEquals("1 model loaded",
+                    io.github.drawerdev.aichat.ui.ModelPickerDialog.modelsLoadedText(1));
+            Assert.assertEquals("3 models loaded",
+                    io.github.drawerdev.aichat.ui.ModelPickerDialog.modelsLoadedText(3));
+            Assert.assertEquals("OpenAI Compatible", ProviderLabels.name(ProviderType.OPENAI_COMPAT));
+            I18n.setLanguageMode(I18n.LANG_JA);
+            Assert.assertEquals("モデル 1 個を取得しました",
+                    io.github.drawerdev.aichat.ui.ModelPickerDialog.modelsLoadedText(1));
+            Assert.assertEquals("OpenAI 互換", ProviderLabels.name(ProviderType.OPENAI_COMPAT));
+            Assert.assertEquals("Google Gemini", ProviderLabels.name(ProviderType.GEMINI));
+            Assert.assertTrue(ProviderLabels.plainLabel(ProviderType.OPENAI_COMPAT).startsWith("OpenAI 互換"));
+        } finally {
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
 }
