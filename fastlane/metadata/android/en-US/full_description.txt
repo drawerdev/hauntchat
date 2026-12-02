@@ -1,4 +1,4 @@
-HauntChat brings old Android phones back as AI chat clients. One APK runs on Android 2.3 through Android 16. It is written in plain Java with the standard Android View toolkit and no external libraries.
+HauntChat brings old Android phones back as AI chat clients. One APK runs on Android 2.3 through Android 17. It is written in plain Java with the standard Android View toolkit and no external libraries.
 
 It is a client for outside AI services: Google Gemini, OpenRouter, OpenAI-compatible endpoints (you set the URL), OpenAI, Anthropic Claude, and Ollama on your own LAN. You need your own API key for the provider you choose. Most of these are paid services that bill you directly; HauntChat itself does not charge or sell anything.
 

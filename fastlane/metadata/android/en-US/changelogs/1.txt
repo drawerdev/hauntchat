@@ -1,5 +1,5 @@
 First release.
 
 * Chat with Google Gemini, OpenRouter, OpenAI-compatible endpoints, OpenAI, Anthropic Claude and Ollama using your own API key.
-* Android 2.3 to 16 in one APK; 2.3 to 4.4 can use the included PC relay.
+* Android 2.3 to 17 in one APK; 2.3 to 4.4 can use the included PC relay.
 * Copyable error report, "Untested" mark for providers, About screen in Settings.

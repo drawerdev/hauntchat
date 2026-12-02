@@ -1,4 +1,4 @@
-HauntChat は、古い Android 端末を AI チャットの道具としてもう一度使えるようにするアプリです。Android 2.3 から Android 16 まで、1 本の APK で動きます。外部のライブラリを使わず、Java と Android の標準の部品だけで書いています。
+HauntChat は、古い Android 端末を AI チャットの道具としてもう一度使えるようにするアプリです。Android 2.3 から Android 17 まで、1 本の APK で動きます。外部のライブラリを使わず、Java と Android の標準の部品だけで書いています。
 
 外の AI のサービスにつなぐアプリです。Google Gemini・OpenRouter・OpenAI 互換の API（接続先を自分で指定）・OpenAI・Anthropic Claude・Ollama（家の LAN の中）につなげます。選んだ会社の API キーは、自分で用意してください。多くは有料のサービスで、料金はその会社から直接請求されます。HauntChat 自身は、お金を取ったり何かを売ったりしません。
 

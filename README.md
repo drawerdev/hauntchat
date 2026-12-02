@@ -3,7 +3,7 @@
 Apps for old Android phones.
 
 HauntChat brings old Android phones back as AI chat clients. One APK runs on Android 2.3 (API 9)
-through Android 16 (API 36). It is written in plain Java with the standard Android View toolkit
+through Android 17. It is written in plain Java with the standard Android View toolkit
 and no external libraries, so it also runs on phones with a 24–32 MB heap.
 
 - No ads, no tracking. The app only connects to the AI provider you choose, and to your own relay
@@ -45,9 +45,9 @@ See [companion-proxy/README.md](companion-proxy/README.md) to start the relay.
 
 | Provider (API) | Tried by the author |
 |---|---|
-| Google Gemini | To be checked |
-| OpenRouter | To be checked |
-| OpenAI-compatible (your own URL) | To be checked |
+| Google Gemini | Yes |
+| OpenRouter | Yes |
+| OpenAI-compatible (your own URL) | Yes |
 | OpenAI | Untested |
 | Anthropic Claude | Untested |
 | Ollama (LAN) | Untested |
@@ -78,8 +78,9 @@ report it (see "Report a problem").
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
 | Emulator | 2.3.7 | emulator | Install, launch and the screens (English and Japanese, dark and light themes). Through the relay on a PC: the relay test (`/health`), fetching the model list, and a streamed reply from a local test server that stands in for an OpenAI-compatible API (no real AI provider and no API key were used). Error messages for a server error and for a relay that is not running. "Copy error report". The "Untested" mark and its one-time notice. | 2026-11 |
+| Pixel 6 | 17 | real phone | Install of the release APK and direct connections (no relay). A chat round-trip with real API keys on Google Gemini (Gemma 4 26B) and an OpenAI-compatible service. Screen insets (top controls clear the status bar, bottom input sits above the gesture bar). Settings screen (dialog stays visible with the keyboard open, auto-save). "AI-made chat titles" with Google Gemini (`gemini-3.5-flash-lite`) and the OpenAI-compatible service. | 2026-12 |
 
-Real phones will be added here after the author checks them.
+More real phones will be added here after the author checks them.
 Not checked on a real phone yet: anything on Android 2.x. Android 3.x has not been checked at all.
 
 ## Reports from users
@@ -147,7 +148,7 @@ If you like the app, you can support drawerdev on OFUSE or GitHub Sponsors. The 
 古い Android のためのアプリを作っています。
 
 古い Android 端末を、AI チャットの道具としてもう一度使えるようにするアプリです。
-Android 2.3（API 9）から Android 16（API 36）まで、1 本の APK で動きます。
+Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
 外部のライブラリを使わず、Java と Android の標準の部品だけで書いているので、ヒープ 24〜32MB の端末でも動きます。
 
 - 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば家の LAN の中の中継だけです。
@@ -186,9 +187,9 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 
 | 会社（API） | 作者の確認 |
 |---|---|
-| Google Gemini | 確認する予定 |
-| OpenRouter | 確認する予定 |
-| OpenAI 互換（接続先を自分で指定） | 確認する予定 |
+| Google Gemini | 確認済み |
+| OpenRouter | 確認済み |
+| OpenAI 互換（接続先を自分で指定） | 確認済み |
 | OpenAI | 未確認 |
 | Anthropic Claude | 未確認 |
 | Ollama（LAN） | 未確認 |
@@ -216,8 +217,9 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
 | エミュレーター | 2.3.7 | エミュレーター | 入れる、起動、画面（日本語と英語、暗い表示と明るい表示）。PC の中継を通して: 中継の接続テスト（`/health`）、モデルの一覧の取得、OpenAI 互換の API の代わりに手元で立てた試験用のサーバーからの返事（少しずつ表示）。本物の AI の会社と API キーは使っていません。サーバーのエラーと、中継が動いていないときの知らせ。「エラー報告をコピー」。「未確認」の印と、最初に一度だけ出る知らせ | 2026-11 |
+| Pixel 6 | 17 | 実機 | リリース版の APK を入れ、直接の接続（中継なし）で確認。本物の API キーでの 1 往復の会話: Google Gemini（Gemma 4 26B）と OpenAI 互換のサービス。画面の収まり（上の部品がステータスバーに隠れず、下の入力欄がジェスチャーの線の上に収まる）。設定の画面（キーボードが出てもダイアログが隠れない、自動保存）。「AI で会話の題を作る」（Google Gemini の `gemini-3.5-flash-lite` と OpenAI 互換のサービス） | 2026-12 |
 
-実機は、作者が確かめてからここに足します。
+ほかの実機も、作者が確かめてからここに足します。
 実機ではまだ確かめていないもの: Android 2.x のすべて。Android 3.x は、まったく確かめていません。
 
 ## 利用者の報告
