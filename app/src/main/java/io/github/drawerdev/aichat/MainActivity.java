@@ -15,6 +15,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -1400,6 +1401,13 @@ public class MainActivity extends Activity {
                         }
                         refreshThreadList(drawerSearchInput.getText().toString());
 
+                        if (BuildConfig.DEBUG) {
+                            Log.d("HauntChatTitle", "onComplete: cancelled=" + tokenHolder[0].isCancelled()
+                                    + " isFirstExchange=" + isFirstExchange
+                                    + " hasUserText=" + (firstUserText != null && firstUserText.length() > 0)
+                                    + " hasAssistantText=" + (assistantMsg.content != null && assistantMsg.content.length() > 0)
+                                    + " aiTitleEnabled=" + prefs.isAiTitleEnabled());
+                        }
                         if (!tokenHolder[0].isCancelled()
                                 && isFirstExchange
                                 && firstUserText != null && firstUserText.length() > 0

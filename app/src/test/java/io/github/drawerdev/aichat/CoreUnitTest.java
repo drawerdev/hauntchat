@@ -864,4 +864,18 @@ public class CoreUnitTest {
             I18n.setLanguageMode(I18n.LANG_AUTO);
         }
     }
+
+    @Test
+    public void testRetryableTitleStatus() {
+        int[] retryable = new int[]{429, 500, 502, 503, 504, 599};
+        for (int i = 0; i < retryable.length; i++) {
+            Assert.assertTrue("Expected retryable: " + retryable[i],
+                    LlmDispatcher.isRetryableTitleStatus(retryable[i]));
+        }
+        int[] nonRetryable = new int[]{0, -1, 200, 302, 400, 401, 403, 404, 408, 422, 600};
+        for (int i = 0; i < nonRetryable.length; i++) {
+            Assert.assertFalse("Expected non-retryable: " + nonRetryable[i],
+                    LlmDispatcher.isRetryableTitleStatus(nonRetryable[i]));
+        }
+    }
 }

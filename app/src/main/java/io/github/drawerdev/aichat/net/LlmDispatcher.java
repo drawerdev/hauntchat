@@ -4,7 +4,9 @@ import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
+import io.github.drawerdev.aichat.BuildConfig;
 import io.github.drawerdev.aichat.model.ChatMessage;
 import io.github.drawerdev.aichat.model.ModelInfo;
 import io.github.drawerdev.aichat.model.ProviderType;
@@ -34,6 +36,11 @@ public final class LlmDispatcher {
     private static final long INITIAL_BACKOFF_MS = 1000L;
     private static final long UI_THROTTLE_MS = 64L;
     private static final int TITLE_LOCAL_MAX_CHARS = 32;
+    private static final String TITLE_LOG_TAG = "HauntChatTitle";
+    private static final int TITLE_MAX_RETRIES = 2;
+    private static final long[] TITLE_RETRY_BACKOFF_MS = new long[]{1000L, 2000L};
+    private static final int TITLE_CONNECT_TIMEOUT_MS = 8000;
+    private static final int TITLE_READ_TIMEOUT_MS = 60000;
 
     public static final int STATUS_CONNECTING = 1;
     public static final int STATUS_RETRYING = 2;
@@ -406,6 +413,9 @@ public final class LlmDispatcher {
         final ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
         if (!prefs.isAiTitleEnabled()) {
             // Default: no extra request (it would cost money on paid APIs).
+            if (BuildConfig.DEBUG) {
+                Log.d(TITLE_LOG_TAG, "skip: aiTitleEnabled=false");
+            }
             postTitle(callback, fallback);
             return;
         }
@@ -413,20 +423,31 @@ public final class LlmDispatcher {
         executor.execute(new Runnable() {
             @Override
             public void run() {
+                long startMs = System.currentTimeMillis();
+                String apiKey = null;
+                String proxyToken = null;
+                int attempt = 0;
                 try {
                     ProviderAdapter adapter = ProviderAdapter.forProvider(effectiveProvider);
                     String baseUrl = prefs.getBaseUrl(effectiveProvider.id);
-                    String apiKey = prefs.getApiKey(effectiveProvider.id);
+                    apiKey = prefs.getApiKey(effectiveProvider.id);
                     String targetUrl = adapter.buildChatUrl(baseUrl, modelId, false);
                     RoutingConfig routing = resolveRouting(targetUrl);
+                    proxyToken = routing.proxyToken;
 
                     if (routing.useProxy && isBlank(routing.proxyUrl)) {
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TITLE_LOG_TAG, "skip: proxyUrl blank provider=" + effectiveProvider.id);
+                        }
                         postTitle(callback, fallback);
                         return;
                     }
                     if (effectiveProvider.requiresKey
                             && !(routing.useProxy && routing.delegatedAuth)
                             && isBlank(apiKey)) {
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TITLE_LOG_TAG, "skip: missing apiKey provider=" + effectiveProvider.id);
+                        }
                         postTitle(callback, fallback);
                         return;
                     }
@@ -446,21 +467,108 @@ public final class LlmDispatcher {
                     Map<String, String> headers = buildRoutedHeaders(
                             adapter, effectiveProvider, apiKey, targetUrl, routing, true);
 
-                    RawHttpClient.HttpResponse response = httpClient.executeJsonRequest(
-                            "POST", requestUrl, headers, body, 8000, 15000);
-                    if (response.isSuccessful()) {
-                        String rawTitle = adapter.parseNonStreamResponse(response.body);
-                        String cleaned = cleanGeneratedTitle(rawTitle);
-                        if (cleaned.length() > 0) {
-                            postTitle(callback, cleaned);
-                            return;
+                    while (true) {
+                        RawHttpClient.HttpResponse response = httpClient.executeJsonRequest(
+                                "POST", requestUrl, headers, body,
+                                TITLE_CONNECT_TIMEOUT_MS, TITLE_READ_TIMEOUT_MS);
+                        long elapsedMs = System.currentTimeMillis() - startMs;
+                        if (response.isSuccessful()) {
+                            String rawTitle = adapter.parseNonStreamResponse(response.body);
+                            String cleaned = cleanGeneratedTitle(rawTitle);
+                            int rawLen = rawTitle != null ? rawTitle.length() : -1;
+                            int cleanedLen = cleaned.length();
+                            if (cleanedLen > 0) {
+                                if (BuildConfig.DEBUG) {
+                                    Log.d(TITLE_LOG_TAG, "ok: provider=" + effectiveProvider.id
+                                            + " model=" + modelId
+                                            + " status=" + response.statusCode
+                                            + " retries=" + attempt
+                                            + " elapsedMs=" + elapsedMs
+                                            + " rawLen=" + rawLen
+                                            + " cleanedLen=" + cleanedLen);
+                                }
+                                postTitle(callback, cleaned);
+                                return;
+                            }
+                            if (BuildConfig.DEBUG) {
+                                Log.w(TITLE_LOG_TAG, "empty: provider=" + effectiveProvider.id
+                                        + " model=" + modelId
+                                        + " status=" + response.statusCode
+                                        + " retries=" + attempt
+                                        + " elapsedMs=" + elapsedMs
+                                        + " rawLen=" + rawLen
+                                        + " cleanedLen=0"
+                                        + " bodyHead=" + safeLogSnippet(response.body, 200, apiKey, proxyToken));
+                            }
+                            break;
+                        }
+                        if (BuildConfig.DEBUG) {
+                            Log.w(TITLE_LOG_TAG, "httpError: provider=" + effectiveProvider.id
+                                    + " model=" + modelId
+                                    + " status=" + response.statusCode
+                                    + " retries=" + attempt
+                                    + " elapsedMs=" + elapsedMs
+                                    + " bodyHead=" + safeLogSnippet(response.body, 200, apiKey, proxyToken));
+                        }
+                        if (!isRetryableTitleStatus(response.statusCode) || attempt >= TITLE_MAX_RETRIES) {
+                            break;
+                        }
+                        long waitMs = TITLE_RETRY_BACKOFF_MS[attempt];
+                        attempt++;
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TITLE_LOG_TAG, "retry: provider=" + effectiveProvider.id
+                                    + " model=" + modelId
+                                    + " nextRetry=" + attempt
+                                    + " waitMs=" + waitMs);
+                        }
+                        try {
+                            Thread.sleep(waitMs);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            break;
                         }
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    if (BuildConfig.DEBUG) {
+                        long elapsedMs = System.currentTimeMillis() - startMs;
+                        Log.w(TITLE_LOG_TAG, "exception: provider=" + effectiveProvider.id
+                                + " model=" + modelId
+                                + " retries=" + attempt
+                                + " elapsedMs=" + elapsedMs
+                                + " ex=" + e.getClass().getSimpleName()
+                                + " msg=" + safeLogSnippet(e.getMessage(), 200, apiKey, proxyToken));
+                    }
                 }
                 postTitle(callback, fallback);
             }
         });
+    }
+
+    /** HTTP status codes for which title generation should be retried (rate limit or 5xx). */
+    public static boolean isRetryableTitleStatus(int statusCode) {
+        return statusCode == 429 || (statusCode >= 500 && statusCode < 600);
+    }
+
+    private static String safeLogSnippet(String text, int maxLen, String secret1, String secret2) {
+        if (text == null) {
+            return "";
+        }
+        String sanitized = text;
+        String[] secrets = new String[]{secret1, secret2};
+        for (int i = 0; i < secrets.length; i++) {
+            String sec = secrets[i];
+            if (sec != null) {
+                String trimmedSec = sec.trim();
+                if (trimmedSec.length() >= 4) {
+                    sanitized = sanitized.replace(trimmedSec, "[REDACTED]");
+                }
+            }
+        }
+        sanitized = sanitized.replace('\r', ' ').replace('\n', ' ').trim();
+        if (sanitized.length() <= maxLen) {
+            return sanitized;
+        }
+        return sanitized.substring(0, maxLen);
     }
 
     public static List<ModelInfo> getBuiltInModels(ProviderType provider) {

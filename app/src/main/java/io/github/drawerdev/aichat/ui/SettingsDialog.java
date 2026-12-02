@@ -68,10 +68,9 @@ public class SettingsDialog {
     private ProviderType selectedProvider = ProviderType.GEMINI;
     private boolean showApiKeyPlain = false;
 
-    private String savedLanguageMode;
     private String languageDraft;
     private boolean darkThemeDraft;
-    private boolean savedOnClose = false;
+    private boolean persistedOnClose = true;
     private int chatFontSizeDraft;
     private int imageMaxEdgeDraft;
     private int proxyModeDraft;
@@ -132,8 +131,7 @@ public class SettingsDialog {
             apiKeysDraft.put(p.id, key != null ? key : "");
             baseUrlsDraft.put(p.id, url != null && url.length() > 0 ? url : p.defaultBaseUrl);
         }
-        savedLanguageMode = I18n.normalizeMode(prefManager.getLanguageMode());
-        languageDraft = savedLanguageMode;
+        languageDraft = I18n.normalizeMode(prefManager.getLanguageMode());
         I18n.setLanguageMode(languageDraft);
         darkThemeDraft = prefManager.isDarkTheme();
         theme = ThemeTokens.of(darkThemeDraft);
@@ -178,13 +176,11 @@ public class SettingsDialog {
         DialogFrame.install(dialog, rootContainer, width, height,
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
-        savedOnClose = false;
+        persistedOnClose = false;
         dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
             @Override
             public void onDismiss(DialogInterface d) {
-                if (!savedOnClose) {
-                    I18n.setLanguageMode(savedLanguageMode);
-                }
+                persistAndNotifyOnClose();
             }
         });
         dialog.show();
@@ -192,6 +188,7 @@ public class SettingsDialog {
     }
 
     public void dismiss() {
+        persistAndNotifyOnClose();
         if (dialog != null && dialog.isShowing()) {
             dialog.dismiss();
         }
@@ -290,30 +287,30 @@ public class SettingsDialog {
         bodyScroll.addView(body);
         rootContainer.addView(bodyScroll);
 
-        // Footer Save button
-        TextView saveBtn = new TextView(context);
-        saveBtn.setText(I18n.tr("Save & Close", "保存して閉じる"));
-        saveBtn.setGravity(Gravity.CENTER);
-        saveBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        saveBtn.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-        saveBtn.setTextColor(theme.accentFg);
-        saveBtn.setPadding(
+        // Footer Close button
+        TextView closeFooterBtn = new TextView(context);
+        closeFooterBtn.setText(I18n.tr("Close", "閉じる"));
+        closeFooterBtn.setGravity(Gravity.CENTER);
+        closeFooterBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        closeFooterBtn.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        closeFooterBtn.setTextColor(theme.accentFg);
+        closeFooterBtn.setPadding(
                 ThemeTokens.dp(context, 16),
                 ThemeTokens.dp(context, 11),
                 ThemeTokens.dp(context, 16),
                 ThemeTokens.dp(context, 11));
-        ThemeTokens.setBg(saveBtn, ThemeTokens.makeRoundedBg(context, theme.accentBg, theme.accentBg, 14, 0));
+        ThemeTokens.setBg(closeFooterBtn, ThemeTokens.makeRoundedBg(context, theme.accentBg, theme.accentBg, 14, 0));
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sbLp.topMargin = ThemeTokens.dp(context, 10);
-        saveBtn.setLayoutParams(sbLp);
-        saveBtn.setOnClickListener(new View.OnClickListener() {
+        closeFooterBtn.setLayoutParams(sbLp);
+        closeFooterBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                persistAndClose();
+                dismiss();
             }
         });
-        rootContainer.addView(saveBtn);
+        rootContainer.addView(closeFooterBtn);
 
         requestFocusOnHolder();
         if (savedScrollY > 0) {
@@ -371,6 +368,7 @@ public class SettingsDialog {
                 if (!darkThemeDraft) {
                     darkThemeDraft = true;
                     theme = ThemeTokens.DARK;
+                    persistToggleSettings();
                     rebuildDialogViews();
                 }
             }
@@ -381,6 +379,7 @@ public class SettingsDialog {
                 if (darkThemeDraft) {
                     darkThemeDraft = false;
                     theme = ThemeTokens.LIGHT;
+                    persistToggleSettings();
                     rebuildDialogViews();
                 }
             }
@@ -412,6 +411,7 @@ public class SettingsDialog {
                 public void onClick(View v) {
                     if (chatFontSizeDraft != fontSp) {
                         chatFontSizeDraft = fontSp;
+                        persistToggleSettings();
                         updateSegmentPills(chatFontPills, chatFontSizeValues, chatFontSizeDraft);
                         updateChatFontLabel();
                     }
@@ -433,6 +433,7 @@ public class SettingsDialog {
                 public void onClick(View v) {
                     if (imageMaxEdgeDraft != edge) {
                         imageMaxEdgeDraft = edge;
+                        persistToggleSettings();
                         updateSegmentPills(imageEdgePills, imageEdgeValues, imageMaxEdgeDraft);
                     }
                 }
@@ -460,6 +461,7 @@ public class SettingsDialog {
                 if (!mode.equals(languageDraft)) {
                     languageDraft = mode;
                     I18n.setLanguageMode(languageDraft);
+                    persistToggleSettings();
                     rebuildDialogViews();
                 }
             }
@@ -497,6 +499,7 @@ public class SettingsDialog {
                 public void onClick(View v) {
                     if (selectedProvider != p) {
                         syncVisibleInputsToDrafts();
+                        persistProviderSettings(selectedProvider);
                         requestFocusOnHolder();
                         selectedProvider = p;
                         updateProviderSectionUi();
@@ -567,6 +570,7 @@ public class SettingsDialog {
                     @Override
                     public boolean onToggle() {
                         aiTitleDraft = !aiTitleDraft;
+                        persistToggleSettings();
                         return aiTitleDraft;
                     }
                 });
@@ -661,6 +665,7 @@ public class SettingsDialog {
                         public void onClick(View v) {
                             if (proxyModeDraft != mode) {
                                 proxyModeDraft = mode;
+                                persistToggleSettings();
                                 updateSegmentPills(proxyModePills, proxyModeValues, proxyModeDraft);
                             }
                         }
@@ -708,6 +713,7 @@ public class SettingsDialog {
                     @Override
                     public boolean onToggle() {
                         delegateAuthDraft = !delegateAuthDraft;
+                        persistToggleSettings();
                         return delegateAuthDraft;
                     }
                 }));
@@ -721,6 +727,7 @@ public class SettingsDialog {
                     @Override
                     public boolean onToggle() {
                         bypassLanDraft = !bypassLanDraft;
+                        persistToggleSettings();
                         return bypassLanDraft;
                     }
                 }));
@@ -1113,35 +1120,50 @@ public class SettingsDialog {
         }, "proxy-health-test").start();
     }
 
-    private void persistAndClose() {
-        syncVisibleInputsToDrafts();
-
-        ProviderType[] providers = ProviderType.values();
-        for (int i = 0; i < providers.length; i++) {
-            ProviderType p = providers[i];
-            String key = apiKeysDraft.get(p.id);
-            String url = baseUrlsDraft.get(p.id);
-            prefManager.setApiKey(p.id, key != null ? key : "");
-            prefManager.setBaseUrl(p.id, (url != null && url.length() > 0) ? url : p.defaultBaseUrl);
+    private void persistProviderSettings(ProviderType p) {
+        if (p == null) {
+            return;
         }
+        String key = apiKeysDraft.get(p.id);
+        String url = baseUrlsDraft.get(p.id);
+        prefManager.setApiKey(p.id, key != null ? key : "");
+        prefManager.setBaseUrl(p.id, (url != null && url.length() > 0) ? url : p.defaultBaseUrl);
+    }
 
-        savedOnClose = true;
+    private void persistToggleSettings() {
         I18n.setLanguageMode(languageDraft);
         prefManager.setLanguageMode(languageDraft);
         prefManager.setDarkTheme(darkThemeDraft);
         prefManager.setChatFontSizeSp(chatFontSizeDraft);
         prefManager.setMaxImageEdgePx(imageMaxEdgeDraft);
         prefManager.setProxyMode(proxyModeDraft);
-        prefManager.setProxyUrl(proxyUrlDraft);
-        prefManager.setProxyToken(proxyTokenDraft);
         prefManager.setProxyDelegatedAuth(delegateAuthDraft);
         prefManager.setProxyBypassLocal(bypassLanDraft);
         prefManager.setAiTitleEnabled(aiTitleDraft);
+    }
 
+    private void persistAllSettings() {
+        syncVisibleInputsToDrafts();
+
+        ProviderType[] providers = ProviderType.values();
+        for (int i = 0; i < providers.length; i++) {
+            persistProviderSettings(providers[i]);
+        }
+
+        persistToggleSettings();
+        prefManager.setProxyUrl(proxyUrlDraft);
+        prefManager.setProxyToken(proxyTokenDraft);
+    }
+
+    private void persistAndNotifyOnClose() {
+        if (persistedOnClose) {
+            return;
+        }
+        persistedOnClose = true;
+        persistAllSettings();
         if (listener != null) {
             listener.onSettingsSaved();
         }
-        dismiss();
     }
 
     private TextView createSectionHeader(String title) {
