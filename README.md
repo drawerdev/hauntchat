@@ -14,6 +14,8 @@ and no external libraries, so it also runs on phones with a 24–32 MB heap.
 - Export and import of chat history (JSON, Markdown). API keys are never exported.
 - English and Japanese.
 
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="Screenshot 1"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="180" alt="Screenshot 2"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="180" alt="Screenshot 3"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="Screenshot 4">
+
 ## Download
 
 Get it from <https://drawerdev.github.io/> or this repository's Releases.
@@ -156,6 +158,8 @@ Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
 - どれも外のサービスです。API キーは自分で用意します。有料の会社の料金は、その会社から直接請求されます。
 - 会話の履歴の書き出しと読み込み（JSON・Markdown）。API キーは書き出しません。
 - 英語と日本語。
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="Screenshot 1"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="180" alt="Screenshot 2"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="180" alt="Screenshot 3"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="Screenshot 4">
 
 ## 入手
 
