@@ -1,6 +1,40 @@
-# HauntChat
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="">
+</p>
 
-Apps for old Android phones.
+<h1 align="center">HauntChat</h1>
+
+<p align="center">
+  AI chat for old Android phones. Bring your own key.<br>
+  古い Android で使える AI チャット。キーは自分で用意します。
+</p>
+
+<p align="center">
+  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3+ · 0.3 MB · GPL-3.0-or-later</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/drawerdev/hauntchat/releases/latest"><strong>Download APK</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://drawerdev.github.io/#hauntchat"><strong>Website</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#日本語"><strong>日本語</strong></a>
+</p>
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23%" alt="Chat">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23%" alt="Chat history">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23%" alt="Settings">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="About">
+</p>
+
+<p align="center">
+  <sub>Screenshots: Sony Xperia acro HD (SO-03D), Android 4.0.4. The chat is a sample made for the screenshots.</sub>
+</p>
+
+---
+
+## English
 
 HauntChat brings old Android phones back as AI chat clients. One APK runs on Android 2.3 (API 9)
 through Android 17. It is written in plain Java with the standard Android View toolkit
@@ -14,9 +48,7 @@ and no external libraries, so it also runs on phones with a 24–32 MB heap.
 - Export and import of chat history (JSON, Markdown). API keys are never exported.
 - English and Japanese.
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="Screenshot 1"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="180" alt="Screenshot 2"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="180" alt="Screenshot 3"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="Screenshot 4">
-
-## Download
+### Download
 
 Get it from <https://drawerdev.github.io/> or this repository's Releases.
 Each release lists the APK's SHA-256 and the signing certificate's SHA-256 fingerprint.
@@ -24,7 +56,7 @@ Copies from anywhere else may be fake.
 
 On Android 2.x–4.x, download the APK on a PC or another phone, then copy it to the device.
 
-## Designed for
+### Designed for
 
 | | |
 |---|---|
@@ -43,7 +75,14 @@ same LAN:
 
 See [companion-proxy/README.md](companion-proxy/README.md) to start the relay.
 
-## Providers and the "Untested" mark
+### Permissions
+
+| Permission | Why |
+|---|---|
+| `android.permission.INTERNET` | To send your messages to the AI provider you chose (or to your relay) and receive the replies. |
+| `android.permission.WRITE_EXTERNAL_STORAGE` (Android 4.3 and older only) | To save exported chat history to the Downloads folder. Not requested on Android 4.4 and later. |
+
+### Providers and the "Untested" mark
 
 | Provider (API) | Tried by the author |
 |---|---|
@@ -58,7 +97,7 @@ See [companion-proxy/README.md](companion-proxy/README.md) to start the relay.
 normal choice; a one-time notice appears the first time you pick it. If it does not work, please
 report it (see "Report a problem").
 
-## API keys: please read
+### API keys: please read
 
 - On **Android 5.1 and older** there is no hardware-backed key store, so API keys are **only
   obfuscated** on the device. Someone who takes the phone or copies its storage may read them.
@@ -68,14 +107,7 @@ report it (see "Report a problem").
 - **The phone-to-relay link is plain HTTP.** Use it only inside your home LAN and never expose the
   relay to the internet.
 
-## Permissions
-
-| Permission | Why |
-|---|---|
-| `android.permission.INTERNET` | To send your messages to the AI provider you chose (or to your relay) and receive the replies. |
-| `android.permission.WRITE_EXTERNAL_STORAGE` (Android 4.3 and older only) | To save exported chat history to the Downloads folder. Not requested on Android 4.4 and later. |
-
-## Tested by the author
+### Tested by the author
 
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
@@ -86,7 +118,7 @@ report it (see "Report a problem").
 
 Not checked on a real phone yet: anything on Android 2.x. Android 3.x has not been checked at all.
 
-## Reports from users
+### Reports from users
 
 | Device | Android | Result | Report | Date |
 |---|---|---|---|---|
@@ -94,7 +126,7 @@ Not checked on a real phone yet: anything on Android 2.x. Android 3.x has not be
 
 Does it work on your phone? Tell us with the "Device report" issue form, or the form at <https://drawerdev.github.io/>.
 
-## Build
+### Build
 
 Requirements: JDK 17 or later and the Android SDK with platform 36 (set `sdk.dir` in
 `local.properties` or the `ANDROID_HOME` environment variable).
@@ -115,7 +147,7 @@ to the debug key.
 
 The relay's tests: `python companion-proxy/test_proxy.py`.
 
-## Report a problem
+### Report a problem
 
 Tap "Copy error report" under a failed reply (or in Settings → About), then open an issue at
 <https://github.com/drawerdev/hauntchat/issues> and paste it.
@@ -125,30 +157,28 @@ relay tokens, the endpoint URL's path or your conversations.**
 
 The issues page opens once the repository is public; until then it returns 404.
 
-## License
+### License
 
 GPL-3.0-or-later, including the relay (`companion-proxy/`). See [LICENSE](LICENSE) and
 [NOTICE](NOTICE) (bundled CA certificates and other notices).
 
 AI is used in development.
 
-## Other apps by drawerdev
+### Other apps by drawerdev
 
-- Mataoto — a music player and home screen (Android 5.0 and later)
-- Mataoto Lite — a lighter version of Mataoto (Android 2.1 and later)
-- Kurakagi — offline two-step verification codes (Android 2.1 and later)
+- [Mataoto](https://github.com/drawerdev/mataoto) — Turn an old Android phone into a music player worth looking at. (Android 5.0+)
+- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — A light music player and home screen for old Android phones. (Android 2.1–14)
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old Android phones. (Android 2.1+)
 
 See <https://drawerdev.github.io/> for the full list.
 
-## Support
+### Support
 
 If you like the app, you can support drawerdev on OFUSE or GitHub Sponsors. The links are on <https://drawerdev.github.io/>.
 
 ---
 
-# HauntChat（日本語）
-
-古い Android のためのアプリを作っています。
+## 日本語
 
 古い Android 端末を、AI チャットの道具としてもう一度使えるようにするアプリです。
 Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
@@ -160,9 +190,7 @@ Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
 - 会話の履歴の書き出しと読み込み（JSON・Markdown）。API キーは書き出しません。
 - 英語と日本語。
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="Screenshot 1"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="180" alt="Screenshot 2"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="180" alt="Screenshot 3"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="Screenshot 4">
-
-## 入手
+### 入手
 
 <https://drawerdev.github.io/> か、このリポジトリの Releases から入れてください。
 各リリースに、APK の SHA-256 と、署名の証明書の指紋（SHA-256）を載せています。
@@ -170,7 +198,7 @@ Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
 
 Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、端末へ送ってください。
 
-## 設計の対象
+### 設計の対象
 
 | | |
 |---|---|
@@ -188,7 +216,14 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 
 中継の始め方は [companion-proxy/README.md](companion-proxy/README.md) を見てください。
 
-## つなげる会社と「未確認」の印
+### 権限
+
+| 権限 | 使う理由 |
+|---|---|
+| `android.permission.INTERNET` | 選んだ AI の会社（か中継）へメッセージを送り、返事を受け取るため。 |
+| `android.permission.WRITE_EXTERNAL_STORAGE`（Android 4.3 以前だけ） | 書き出した会話の履歴を「Download」フォルダに保存するため。Android 4.4 以降では求めません。 |
+
+### つなげる会社と「未確認」の印
 
 | 会社（API） | 作者の確認 |
 |---|---|
@@ -203,21 +238,14 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 使えないようにしているわけではなく、普通に選べます。初めて選んだときに一度だけ案内が出ます。
 動かなかったら、下の「問題の報告」の方法で教えてください。
 
-## API キーの扱いについての注意
+### API キーの扱いについての注意
 
 - **Android 5.1 以前**の端末では、端末の中に安全な鍵の保管場所（Android Keystore）がないため、API キーは**難読化して保存するだけ**です。端末を取られたり中身を抜かれたりすると、キーが読まれるおそれがあります。
 - そのため、どの端末でも**使用額の上限を付けた、このアプリ専用のキー**を使ってください。
 - 古い端末では、**キーを PC 側の中継に置く「代理認証モード」**をお勧めします。こうすると端末にはキーを入れずに済みます。設定は [companion-proxy/README.md](companion-proxy/README.md) の「代理認証モードの設定」にあります。
 - **中継と端末の間は暗号化されない HTTP です。** 家の LAN の中だけで使い、中継をインターネットに公開しないでください。
 
-## 権限
-
-| 権限 | 使う理由 |
-|---|---|
-| `android.permission.INTERNET` | 選んだ AI の会社（か中継）へメッセージを送り、返事を受け取るため。 |
-| `android.permission.WRITE_EXTERNAL_STORAGE`（Android 4.3 以前だけ） | 書き出した会話の履歴を「Download」フォルダに保存するため。Android 4.4 以降では求めません。 |
-
-## 作者が確かめた範囲
+### 作者が確かめた範囲
 
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
@@ -228,7 +256,7 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 
 実機ではまだ確かめていないもの: Android 2.x のすべて。Android 3.x は、まったく確かめていません。
 
-## 利用者の報告
+### 利用者の報告
 
 | 機種 | Android | 結果 | 報告 | 日付 |
 |---|---|---|---|---|
@@ -236,7 +264,7 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 
 お使いの端末で動きましたか？ Issue の「動作の報告」か、<https://drawerdev.github.io/> のフォームで知らせてください。
 
-## ビルド
+### ビルド
 
 必要なもの: JDK 17 以降と、プラットフォーム 36 の入った Android SDK（`local.properties` の `sdk.dir` か、環境変数 `ANDROID_HOME` で場所を指定）。
 
@@ -254,7 +282,7 @@ APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
 
 中継のテスト: `python companion-proxy/test_proxy.py`。
 
-## 問題の報告
+### 問題の報告
 
 失敗した返事の下（か、設定 → 情報）の「エラー報告をコピー」を押してから、
 <https://github.com/drawerdev/hauntchat/issues> に新しい issue を作って貼り付けてください。
@@ -262,20 +290,20 @@ APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
 
 issues のページは、リポジトリを公開するまで 404 になります。
 
-## ライセンス
+### ライセンス
 
 GPL-3.0-or-later。中継（`companion-proxy/`）も同じです。[LICENSE](LICENSE) と [NOTICE](NOTICE)（同梱している CA 証明書などの表記）を見てください。
 
 開発に AI を使っています。
 
-## drawerdev のほかのアプリ
+### drawerdev のほかのアプリ
 
-- Mataoto — 音楽プレイヤー兼ホーム（Android 5.0 以上）
-- Mataoto Lite — Mataoto の軽量版（Android 2.1 以上）
-- Kurakagi — オフラインの 2 段階認証（Android 2.1 以上）
+- [Mataoto](https://github.com/drawerdev/mataoto) — 古い Android を、眺めて楽しい音楽専用機に。（Android 5.0+）
+- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — 古い Android のための、ホーム画面にもなる軽い音楽プレイヤー。（Android 2.1–14）
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — 古い Android のための、通信しない 2 段階認証（TOTP）。（Android 2.1+）
 
 一覧は <https://drawerdev.github.io/> にあります。
 
-## 応援
+### 応援
 
 気に入ったら、OFUSE や GitHub Sponsors で drawerdev を応援できます。案内は <https://drawerdev.github.io/> にあります。
