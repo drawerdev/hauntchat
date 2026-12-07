@@ -11,3 +11,5 @@ build/
 .DS_Store
 __pycache__/
 *.pyc
+# Relay settings may hold API keys and the proxy token
+companion-proxy/config.json

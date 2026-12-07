@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -534,7 +535,11 @@ public class MessageAdapter extends BaseAdapter {
         if (hasThinking) {
             holder.thinkingPill.setVisibility(View.VISIBLE);
             boolean stillThinking = isMsgStreaming && (msg.content == null || msg.content.length() == 0);
-            String arrow = msg.thinkingExpanded ? " ▴" : " ▾";
+            // Android 2.x fonts have no U+25B4/U+25BE (they show an empty box). Below API 19 use
+            // U+25B2/U+25BC, which those fonts have, as MataotoLite does.
+            String arrow = Build.VERSION.SDK_INT >= 19
+                    ? (msg.thinkingExpanded ? " ▴" : " ▾")
+                    : (msg.thinkingExpanded ? " ▲" : " ▼");
             String label = stillThinking
                     ? I18n.tr("Thinking...", "思考中...") + arrow
                     : (msg.thinkingExpanded
