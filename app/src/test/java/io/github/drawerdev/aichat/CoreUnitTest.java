@@ -878,4 +878,22 @@ public class CoreUnitTest {
                     LlmDispatcher.isRetryableTitleStatus(nonRetryable[i]));
         }
     }
+
+    @Test
+    public void testInterruptedStreamMessage() {
+        try {
+            I18n.setLanguageMode(I18n.LANG_JA);
+            String ja = LlmDispatcher.interruptedMessage(new java.net.SocketException("Connection timed out"));
+            Assert.assertTrue(ja.contains("通信が切れました"));
+            Assert.assertTrue(ja.contains("Connection timed out"));
+            Assert.assertFalse(ja.contains("200"));
+
+            I18n.setLanguageMode(I18n.LANG_EN);
+            String en = LlmDispatcher.interruptedMessage(new java.net.SocketTimeoutException());
+            Assert.assertTrue(en.contains("connection dropped"));
+            Assert.assertTrue(en.contains("SocketTimeoutException"));
+        } finally {
+            I18n.setLanguageMode(I18n.LANG_AUTO);
+        }
+    }
 }

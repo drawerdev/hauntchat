@@ -685,6 +685,10 @@ public final class LlmDispatcher {
         if (statusCode <= 0 && e != null) {
             return !(e instanceof SSLException);
         }
+        // The reply had started (2xx) and then the connection dropped, e.g. Wi-Fi went away.
+        if (statusCode >= 200 && statusCode < 300 && e != null) {
+            return !(e instanceof SSLException);
+        }
         return false;
     }
 
@@ -703,6 +707,9 @@ public final class LlmDispatcher {
     }
 
     private static String buildErrorMessage(int statusCode, String errorBody, Exception e) {
+        if (statusCode >= 200 && statusCode < 300 && e != null) {
+            return interruptedMessage(e);
+        }
         if (statusCode > 0) {
             return ProviderAdapter.extractErrorMessage(statusCode, errorBody);
         }
@@ -713,6 +720,19 @@ public final class LlmDispatcher {
             return e.getClass().getSimpleName();
         }
         return "Connection failed";
+    }
+
+    /**
+     * Message for a reply that started (2xx) and then broke off. Without this the user saw
+     * "HTTP Error 200", because the success status was the only number left to show.
+     */
+    public static String interruptedMessage(Exception e) {
+        String detail = e.getMessage() != null && e.getMessage().length() > 0
+                ? e.getMessage() : e.getClass().getSimpleName();
+        return I18n.tr(
+                "The connection dropped while the reply was arriving (for example, Wi-Fi disconnected). ("
+                        + detail + ")",
+                "回答の受信中に通信が切れました（Wi-Fi の切断など）。(" + detail + ")");
     }
 
     private static boolean sleepWithCancel(long millis, RawHttpClient.CancelToken cancelToken) {
