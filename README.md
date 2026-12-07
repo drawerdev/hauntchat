@@ -111,12 +111,13 @@ report it (see "Report a problem").
 
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
+| Sony Ericsson Xperia arc (SO-01C) | 2.3.4 | real phone | Everything, through the relay on a PC | 2026-12 |
 | Sony Xperia acro HD (SO-03D) | 4.0.4 | real phone | Chat through the relay on a PC (Google Gemini), the relay's proxy auth, the screen with the keyboard open | 2026-12 |
 | Vodafone VFD 200 | 5.1 | real phone | Chat (an earlier build of 0.1.0) | 2026-11 |
 | Google Pixel 6 | 17 | real phone | Direct connections: chat with Google Gemini and an OpenAI-compatible service, AI-made chat titles, screen insets, the settings screen | 2026-12 |
 | Emulator | 2.3.7 | emulator | Through the relay, with a local test server instead of a real AI provider: both languages and themes, error messages, "Copy error report", the "Untested" mark | 2026-11 |
 
-Not checked on a real phone yet: anything on Android 2.x. Android 3.x has not been checked at all.
+Android 3.x has not been checked at all.
 
 ### Reports from users
 
@@ -249,12 +250,13 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
+| Sony Ericsson Xperia arc（SO-01C） | 2.3.4 | 実機 | 一通り（PC の中継を通して） | 2026-12 |
 | Sony Xperia acro HD（SO-03D） | 4.0.4 | 実機 | PC の中継を通した会話（Google Gemini）、中継の代理認証、キーボードが出たときの画面 | 2026-12 |
 | Vodafone VFD 200 | 5.1 | 実機 | 会話（0.1.0 の前のビルド） | 2026-11 |
 | Google Pixel 6 | 17 | 実機 | 直接の接続: Google Gemini と OpenAI 互換のサービスでの会話、AI で会話の題を作る、画面の収まり、設定の画面 | 2026-12 |
 | エミュレーター | 2.3.7 | エミュレーター | 中継を通し、本物の AI の会社の代わりに手元の試験用のサーバーで: 日本語と英語・暗い表示と明るい表示、エラーの知らせ、「エラー報告をコピー」、「未確認」の印 | 2026-11 |
 
-実機ではまだ確かめていないもの: Android 2.x のすべて。Android 3.x は、まったく確かめていません。
+Android 3.x は、まったく確かめていません。
 
 ### 利用者の報告
 

@@ -909,8 +909,8 @@ public class MainActivity extends Activity {
                 },
                 {
                         I18n.tr("Summarize Points", "ドキュメント要約"),
-                        I18n.tr("Summarize key design points for keeping compatibility across Android 2.3 to Android 16",
-                                "Android 2.3 と Android 16 で互換性を保つ設計ポイントを整理して")
+                        I18n.tr("Summarize key design points for keeping compatibility across Android 2.3 to Android 17",
+                                "Android 2.3 と Android 17 で互換性を保つ設計ポイントを整理して")
                 },
                 {
                         I18n.tr("Brainstorm Ideas", "アイデア出し"),

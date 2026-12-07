@@ -1,0 +1,5 @@
+Fixes found on a real Android 2.3 phone.
+
+* Android 2.x: the arrow of "Show thinking" no longer shows as a box.
+* If the connection drops while a reply is coming in, the app now says so instead of "HTTP Error 200", and keeps the text already received. If nothing had arrived yet, it retries like other network errors.
+* The sample prompt on the first screen now says Android 17.
