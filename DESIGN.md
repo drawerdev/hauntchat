@@ -82,13 +82,16 @@ flowchart TD
     Check -->|"API 21 〜 36<br>(自動: 直接接続 / 任意でプロキシ)"| Direct21["【直接接続モード】<br>OS標準 TLS 1.2/1.3<br>+ 複合 TrustManager (System + PEM)<br>+ HostnameVerifier 明示検証"]
     
     Check -->|"API 16 〜 19<br>(自動: 中継の URL があればプロキシ、なければ直接 / 任意で切替)"| Mode16{"設定選択"}
-    Mode16 -->|"中継の URL を設定している"| Proxy["【プロキシ中継モード】<br>companion-proxy (LAN/VPS) へ<br>HTTP + X-Proxy-Token"]
+    Mode16 -->|"中継の URL を設定している"| Proxy["【プロキシ中継モード】<br>companion-proxy (LAN 内の PC) へ<br>HTTP + X-Proxy-Token"]
     Mode16 -->|"中継の URL が空 / 直接を選択"| Direct16["【TLS 1.2 強制モード】<br>Tls12SocketFactory<br>+ 複合 TrustManager + HostnameVerifier"]
     
-    Check -->|"API 9 〜 15<br>(自動: プロキシ)"| Proxy
+    Check -->|"API 9 〜 15<br>(自動: 中継の URL があればプロキシ、なければ直接)"| Mode9{"設定選択"}
+    Mode9 -->|"中継の URL を設定している"| Proxy
+    Mode9 -->|"中継の URL が空"| Direct9["【直接接続モード】<br>端末の TLS 1.0 で直接接続<br>(つながる会社は限られる)"]
     
     Direct21 --> Cloud["Gemini / OpenAI / Claude / OpenRouter"]
     Direct16 --> Cloud
+    Direct9 --> Cloud
     Proxy -->|"TLS 1.3 終端・非圧縮 SSE 中継"| Cloud
 ```
 
@@ -185,7 +188,7 @@ Android 2.3〜4.4（API 9〜19）の端末でも最新モデル（Gemini / Claud
 * **疎通テスト（`/health`）**: アプリの設定画面に「プロキシ接続テスト」ボタンを配置し、ワンタップで PC との疎通を確認できます。
 
 ### 5.3 アプリ側の接続モード設定
-* **接続モード切替**: `自動（API 21+ は直接 / API 16〜20 は中継の URL があればプロキシ、なければ直接 / API 15 以下はプロキシ）`・`常に直接`・`常にプロキシ` の 3 択を提供します。
+* **接続モード切替**: `自動（API 21+ は直接 / API 20 以下は中継の URL があればプロキシ、なければ直接）`・`常に直接`・`常にプロキシ` の 3 択を提供します。
 * **ローカルアドレス例外と平文 HTTP ガード**: `常にプロキシ` 選択時でも「LAN 内 Ollama 等への直結をバイパスする」オプションを用意します。なお `RawHttpClient` は生 `Socket` を使うため OS の `NetworkSecurityPolicy` に依存せず、**アプリコード側で `http://` 通信先をプライベート IP / `localhost` / 設定済みプロキシ宛のみに限定し、外部インターネットへの平文 HTTP 送信を遮断する仕組みを主防衛線** とします。
 
 ---
@@ -193,7 +196,7 @@ Android 2.3〜4.4（API 9〜19）の端末でも最新モデル（Gemini / Claud
 ## 6. 開発・ビルド規約チェックリスト（API 9〜36 単一 APK 向け）
 
 1. **ビルド設定 (`build.gradle` / `gradle.properties`)**:
-   - `minSdk = 9`, `targetSdk = 35`（または `36`）, `compileSdk = 35`（または `36`）
+   - `minSdk = 9`, `targetSdk = 36`, `compileSdk = 36`
    - `compileOptions` で Java 8 を指定しつつ、`coreLibraryDesugaringEnabled = false` を維持。
    - AGP 9 使用時は `gradle.properties` に `android.builtInKotlin=false`（`uses-sdk` は Manifest に書かない）。
    - R8（`minifyEnabled true`）を有効化し、シングル DEX 内に圧縮。Wrapper クラス用 Keep ルールと実機・エミュレータ検証を必須化。

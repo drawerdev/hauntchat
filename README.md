@@ -199,6 +199,8 @@ connection mode (direct or relay), HTTP status, how far the request got, the err
 took and the error text. **It never contains API keys,
 relay tokens, the endpoint URL's path or your conversations.**
 
+Found a security problem? Please do not open a public issue. See [SECURITY.md](.github/SECURITY.md).
+
 ### License
 
 GPL-3.0-or-later, including the relay (`companion-proxy/`). See [LICENSE](LICENSE) and
@@ -216,7 +218,7 @@ See <https://drawerdev.github.io/> for the full list.
 
 ### Support
 
-If you like the app, you can support drawerdev on OFUSE or GitHub Sponsors. The links are on <https://drawerdev.github.io/>.
+If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawerdev) (optional, changes nothing in the app).
 
 ---
 
@@ -363,6 +365,8 @@ APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
 <https://github.com/drawerdev/hauntchat/issues> に新しい issue を作って貼り付けてください。
 コピーされるのは、アプリの版、Android の版、機種、会社、モデル名、接続のしかた（直接か中継か）、HTTP の状態コード、どの段階で失敗したか、エラーの種類、かかった秒数、エラーの文面だけです。**API キー、中継のトークン、接続先 URL のパス、会話の内容は入りません。**
 
+セキュリティの問題は、公開の issue に書かず、[SECURITY.md](.github/SECURITY.md) の方法で知らせてください。
+
 ### ライセンス
 
 GPL-3.0-or-later。中継（`companion-proxy/`）も同じです。[LICENSE](LICENSE) と [NOTICE](NOTICE)（同梱している CA 証明書などの表記）を見てください。
@@ -379,4 +383,4 @@ GPL-3.0-or-later。中継（`companion-proxy/`）も同じです。[LICENSE](LIC
 
 ### 応援
 
-気に入ったら、OFUSE や GitHub Sponsors で drawerdev を応援できます。案内は <https://drawerdev.github.io/> にあります。
+気に入ったら、[OFUSE](https://ofuse.me/drawerdev) で drawerdev を応援できます（任意。アプリの機能は変わりません）。
