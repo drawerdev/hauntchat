@@ -66,6 +66,7 @@ import io.github.drawerdev.aichat.ui.SlidePanelContainer;
 import io.github.drawerdev.aichat.ui.SystemPromptDialog;
 import io.github.drawerdev.aichat.ui.ThemeTokens;
 import io.github.drawerdev.aichat.util.I18n;
+import io.github.drawerdev.aichat.util.InterruptedReply;
 import io.github.drawerdev.aichat.util.LocalizedText;
 import io.github.drawerdev.aichat.voice.VoiceHelper;
 
@@ -110,8 +111,15 @@ public class MainActivity extends Activity {
         final String modelId;
         final int httpStatus;
         final boolean viaProxy;
+        final String stage;
+        final String errorType;
+        final int elapsedSec;
 
-        ErrorDetails(String providerId, String modelId, int httpStatus, boolean viaProxy) {
+        ErrorDetails(String providerId, String modelId, int httpStatus, boolean viaProxy,
+                     String stage, String errorType, int elapsedSec) {
+            this.stage = stage;
+            this.errorType = errorType;
+            this.elapsedSec = elapsedSec;
             this.providerId = providerId;
             this.modelId = modelId;
             this.httpStatus = httpStatus;
@@ -137,6 +145,10 @@ public class MainActivity extends Activity {
     private int streamHttpStatus = 0;
     private long streamStartTimeMs = 0L;
     private boolean firstChunkReceived = false;
+    // Set while a cut-off reply is being continued: the saved text with its mark (restored when
+    // nothing new arrives) and whether any new text has arrived yet.
+    private String continuingOriginal = null;
+    private boolean continuationReceived = false;
     private ChatMessage streamingAssistantMsg = null;
     private boolean autoFollowStreaming = true;
     private boolean userTouchingList = false;
@@ -176,7 +188,7 @@ public class MainActivity extends Activity {
             if (!isStreaming || streamingAssistantMsg == null) {
                 return;
             }
-            if (streamingAssistantMsg.content != null && streamingAssistantMsg.content.length() > 0) {
+            if (!isAwaitingFirstText()) {
                 messageAdapter.setStreamingStatus("");
                 return;
             }
@@ -562,6 +574,11 @@ public class MainActivity extends Activity {
             @Override
             public void onRegenerateMessage(ChatMessage message) {
                 regenerateFromMessage(message);
+            }
+
+            @Override
+            public void onContinueMessage(ChatMessage message) {
+                continueFromMessage(message);
             }
 
             @Override
@@ -1053,8 +1070,7 @@ public class MainActivity extends Activity {
         drawerPromptBtn.setText(I18n.tr("System Prompt", "システム指示"));
         drawerSettingsBtn.setText(I18n.tr("Settings", "設定"));
         rebuildWelcomeCards();
-        if (isStreaming && streamingAssistantMsg != null
-                && (streamingAssistantMsg.content == null || streamingAssistantMsg.content.length() == 0)) {
+        if (isStreaming && streamingAssistantMsg != null && isAwaitingFirstText()) {
             updateStreamingStatusText();
         }
         if (messageAdapter != null) {
@@ -1301,6 +1317,53 @@ public class MainActivity extends Activity {
         messages.add(assistantMsg);
         messageAdapter.markAnimateMessage(assistantMsg.id);
 
+        // History without the empty placeholder; the mark of cut-off replies is removed.
+        List<ChatMessage> historyForApi = InterruptedReply.historyForApi(messages, messages.size() - 1);
+        streamAssistantReply(assistantMsg, historyForApi, isFirstExchange, firstUserText, null);
+    }
+
+    /**
+     * Continues the last reply when it was cut off: the new text is added to the same message.
+     * The saved (marked) text stays in the database until the stream ends.
+     */
+    private void continueFromMessage(ChatMessage target) {
+        if (prefs.isLocked() || target == null || currentThread == null || isStreaming
+                || messages.isEmpty()) {
+            return;
+        }
+        int idx = messages.size() - 1;
+        ChatMessage last = messages.get(idx);
+        if (last.id != target.id || !ChatMessage.ROLE_ASSISTANT.equals(last.role)
+                || last.isError || !InterruptedReply.isInterrupted(last.content)) {
+            return;
+        }
+        if (activeModelId == null || activeModelId.trim().length() == 0) {
+            Toast.makeText(this,
+                    I18n.tr("Please select a model first", "先にモデルを選択してください"),
+                    Toast.LENGTH_SHORT).show();
+            openModelPicker();
+            return;
+        }
+        List<ChatMessage> historyForApi = InterruptedReply.continuationHistory(messages, idx);
+        String marked = last.content;
+        last.content = InterruptedReply.strip(marked);
+        streamAssistantReply(last, historyForApi, false, "", marked);
+    }
+
+    /**
+     * Sends {@code historyForApi} and writes the reply into {@code assistantMsg}. Shared by a
+     * normal send, regenerate and continue ({@code continuedFrom} is the saved text with its
+     * mark for a continue, otherwise null).
+     */
+    private void streamAssistantReply(final ChatMessage assistantMsg,
+                                      List<ChatMessage> historyForApi,
+                                      final boolean isFirstExchange,
+                                      final String firstUserText,
+                                      final String continuedFrom) {
+        final boolean[] continuationGot = new boolean[1];
+        continuingOriginal = continuedFrom;
+        continuationReceived = false;
+
         isStreaming = true;
         streamAttemptStatus = LlmDispatcher.STATUS_CONNECTING;
         streamAttempt = 0;
@@ -1317,15 +1380,6 @@ public class MainActivity extends Activity {
         userTouchingList = false;
         autoFollowStreaming = true;
         scrollToBottom();
-
-        // Build history excluding empty placeholder
-        List<ChatMessage> historyForApi = new ArrayList<ChatMessage>();
-        for (int i = 0; i < messages.size() - 1; i++) {
-            ChatMessage m = messages.get(i);
-            if (!m.isError) {
-                historyForApi.add(m);
-            }
-        }
 
         String systemPromptText = "";
         if (activeSystemPromptId > 0) {
@@ -1362,7 +1416,7 @@ public class MainActivity extends Activity {
                         if (delta != null && delta.length() > 0) {
                             firstChunkReceived = true;
                             assistantMsg.thinking = (assistantMsg.thinking != null ? assistantMsg.thinking : "") + delta;
-                            if (assistantMsg.content == null || assistantMsg.content.length() == 0) {
+                            if (isAwaitingFirstText()) {
                                 updateStreamingStatusText();
                             }
                             messageAdapter.notifyDataSetChanged();
@@ -1375,7 +1429,11 @@ public class MainActivity extends Activity {
                             return;
                         }
                         if (delta != null && delta.length() > 0) {
-                            boolean wasEmpty = (assistantMsg.content == null || assistantMsg.content.length() == 0);
+                            boolean wasEmpty = continuedFrom != null
+                                    ? !continuationGot[0]
+                                    : (assistantMsg.content == null || assistantMsg.content.length() == 0);
+                            continuationGot[0] = true;
+                            continuationReceived = true;
                             firstChunkReceived = true;
                             assistantMsg.content = (assistantMsg.content != null ? assistantMsg.content : "") + delta;
                             if (wasEmpty) {
@@ -1393,6 +1451,13 @@ public class MainActivity extends Activity {
 
                     @Override
                     public void onComplete() {
+                        if (isSupersededStream(assistantMsg, tokenHolder[0])) {
+                            return;
+                        }
+                        if (continuedFrom != null && !continuationGot[0]) {
+                            // Nothing new came (stopped, or an empty answer): keep the cut-off text.
+                            assistantMsg.content = continuedFrom;
+                        }
                         assistantMsg.isError = false;
                         dbHelper.updateMessage(assistantMsg);
 
@@ -1429,16 +1494,28 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
-                    public void onErrorDetails(int httpStatus, boolean viaProxy) {
+                    public void onErrorDetails(int httpStatus, boolean viaProxy, String stage,
+                                               String errorType, int elapsedSec) {
                         errorDetailsByMessageId.put(assistantMsg.id,
-                                new ErrorDetails(provider.id, modelId, httpStatus, viaProxy));
+                                new ErrorDetails(provider.id, modelId, httpStatus, viaProxy,
+                                        stage, errorType, elapsedSec));
                     }
 
                     @Override
                     public void onError(String message, boolean partialPreserved) {
-                        if (partialPreserved && assistantMsg.content != null && assistantMsg.content.length() > 0) {
-                            assistantMsg.content = assistantMsg.content
-                                    + "\n\n[" + I18n.tr("Interrupted", "中断") + ": " + message + "]";
+                        if (isSupersededStream(assistantMsg, tokenHolder[0])
+                                || (tokenHolder[0].isCancelled()
+                                        && InterruptedReply.isInterrupted(assistantMsg.content))) {
+                            // Late result after a stop: the text is already saved with its mark.
+                            return;
+                        }
+                        if (assistantMsg.content != null && assistantMsg.content.length() > 0) {
+                            // Kept even when partialPreserved is false: a failed continue still
+                            // holds the earlier text, which must not be replaced by the error.
+                            assistantMsg.content = InterruptedReply.mark(assistantMsg.content,
+                                    message != null
+                                            ? message
+                                            : I18n.tr("Network error occurred", "通信エラーが発生しました"));
                         } else {
                             assistantMsg.content = message != null
                                     ? message
@@ -1474,6 +1551,9 @@ public class MainActivity extends Activity {
                 modelId,
                 mode,
                 d != null ? d.httpStatus : 0,
+                d != null ? d.stage : null,
+                d != null ? d.errorType : null,
+                d != null ? d.elapsedSec : -1,
                 message.content,
                 prefs.getApiKey(provider.id),
                 prefs.getProxyToken());
@@ -1489,11 +1569,31 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(streamStatusTicker);
     }
 
+    /**
+     * True when {@code token} was stopped and "Continue" was tapped again on the same reply before
+     * the stopped request's last callback arrived: the text now belongs to the newer request.
+     */
+    private boolean isSupersededStream(ChatMessage msg, RawHttpClient.CancelToken token) {
+        return token.isCancelled() && streamingAssistantMsg == msg
+                && activeCancelToken != null && activeCancelToken != token;
+    }
+
+    /** True until the reply (or, for a continue, the new part) has produced its first text. */
+    private boolean isAwaitingFirstText() {
+        if (streamingAssistantMsg == null) {
+            return false;
+        }
+        if (continuingOriginal != null) {
+            return !continuationReceived;
+        }
+        return streamingAssistantMsg.content == null || streamingAssistantMsg.content.length() == 0;
+    }
+
     private void updateStreamingStatusText() {
         if (!isStreaming || streamingAssistantMsg == null) {
             return;
         }
-        if (streamingAssistantMsg.content != null && streamingAssistantMsg.content.length() > 0) {
+        if (!isAwaitingFirstText()) {
             messageAdapter.setStreamingStatus("");
             return;
         }
@@ -1530,6 +1630,10 @@ public class MainActivity extends Activity {
         if (!messages.isEmpty()) {
             ChatMessage last = messages.get(messages.size() - 1);
             if (ChatMessage.ROLE_ASSISTANT.equals(last.role)) {
+                if (continuingOriginal != null && !continuationReceived && last == streamingAssistantMsg) {
+                    // Stopped before anything new arrived: back to the saved, marked text.
+                    last.content = continuingOriginal;
+                }
                 dbHelper.updateMessage(last);
             }
         }
@@ -1541,6 +1645,8 @@ public class MainActivity extends Activity {
         isStreaming = false;
         activeCancelToken = null;
         streamingAssistantMsg = null;
+        continuingOriginal = null;
+        continuationReceived = false;
         updateSendButtonAppearance();
         messageAdapter.setStreamingStatus("");
         messageAdapter.setStreamingState(false, -1L);

@@ -122,7 +122,7 @@ public final class OllamaAdapter extends ProviderAdapter {
             JSONObject json = new JSONObject(trimmed);
             String errMsg = extractErrorFromJson(json);
             if (errMsg != null) {
-                return ParseResult.error(errMsg);
+                return ParseResult.error(errMsg, extractErrorStatus(json));
             }
             JSONObject message = json.optJSONObject("message");
             String textDelta = optNullableString(message, "content");

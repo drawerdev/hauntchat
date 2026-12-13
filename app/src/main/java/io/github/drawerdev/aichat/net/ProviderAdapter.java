@@ -24,12 +24,20 @@ public abstract class ProviderAdapter {
         public final String thinkingDelta;
         public final boolean done;
         public final String errorMessage;
+        /** HTTP-like status of an error that arrived inside the reply (0 when unknown). */
+        public final int errorStatus;
 
         public ParseResult(String textDelta, String thinkingDelta, boolean done, String errorMessage) {
+            this(textDelta, thinkingDelta, done, errorMessage, 0);
+        }
+
+        public ParseResult(String textDelta, String thinkingDelta, boolean done,
+                           String errorMessage, int errorStatus) {
             this.textDelta = textDelta;
             this.thinkingDelta = thinkingDelta;
             this.done = done;
             this.errorMessage = errorMessage;
+            this.errorStatus = errorStatus;
         }
 
         public static ParseResult empty() {
@@ -49,7 +57,11 @@ public abstract class ProviderAdapter {
         }
 
         public static ParseResult error(String errorMessage) {
-            return new ParseResult(null, null, false, errorMessage);
+            return new ParseResult(null, null, false, errorMessage, 0);
+        }
+
+        public static ParseResult error(String errorMessage, int status) {
+            return new ParseResult(null, null, false, errorMessage, status);
         }
     }
 
@@ -298,6 +310,78 @@ public abstract class ProviderAdapter {
             return "HTTP Error " + statusCode;
         }
         return "Network error";
+    }
+
+    /**
+     * Status of an error object found inside a reply (HTTP 200 stream): from {@code code}
+     * (400-599), then {@code status}, then {@code type} / a text {@code code}. 0 when it
+     * cannot be told, or when retrying would not help (insufficient_quota).
+     */
+    static int extractErrorStatus(JSONObject json) {
+        if (json == null) {
+            return 0;
+        }
+        JSONObject err = json.optJSONObject("error");
+        if (err == null) {
+            return 0;
+        }
+        Object codeObj = err.opt("code");
+        String codeText = (codeObj instanceof String) ? ((String) codeObj).trim() : null;
+        String type = optNullableString(err, "type");
+        if ("insufficient_quota".equals(type) || "insufficient_quota".equals(codeText)) {
+            return 0;
+        }
+        int num = 0;
+        if (codeObj instanceof Number) {
+            num = ((Number) codeObj).intValue();
+        } else if (codeText != null && codeText.length() > 0) {
+            try {
+                num = Integer.parseInt(codeText);
+            } catch (NumberFormatException ignored) {
+                num = 0;
+            }
+        }
+        if (num >= 400 && num <= 599) {
+            return num;
+        }
+        String status = optNullableString(err, "status");
+        int byStatus = statusFromName(status);
+        if (byStatus != 0) {
+            return byStatus;
+        }
+        int byType = statusFromName(type);
+        if (byType != 0) {
+            return byType;
+        }
+        return statusFromName(codeText);
+    }
+
+    private static int statusFromName(String name) {
+        if (name == null) {
+            return 0;
+        }
+        if ("UNAVAILABLE".equals(name)) {
+            return 503;
+        }
+        if ("RESOURCE_EXHAUSTED".equals(name)) {
+            return 429;
+        }
+        if ("INTERNAL".equals(name)) {
+            return 500;
+        }
+        if ("DEADLINE_EXCEEDED".equals(name)) {
+            return 504;
+        }
+        if ("overloaded_error".equals(name)) {
+            return 529;
+        }
+        if ("rate_limit_error".equals(name) || "rate_limit_exceeded".equals(name)) {
+            return 429;
+        }
+        if ("api_error".equals(name) || "server_error".equals(name)) {
+            return 500;
+        }
+        return 0;
     }
 
     protected static String extractErrorFromJson(JSONObject json) {

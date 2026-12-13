@@ -70,7 +70,7 @@ same LAN:
 | Android | Relay |
 |---|---|
 | 2.3–4.0 (API 9–15) | **Required** |
-| 4.1–4.4 (API 16–20) | Used by default (you can switch to direct in Settings) |
+| 4.1–4.4 (API 16–20) | Used if a relay URL is set; otherwise direct (you can change this in Settings) |
 | 5.0 and later (API 21+) | Not needed (direct) |
 
 See [companion-proxy/README.md](companion-proxy/README.md) to start the relay.
@@ -212,7 +212,7 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 | Android の版 | 中継 |
 |---|---|
 | 2.3〜4.0（API 9〜15） | **必須** |
-| 4.1〜4.4（API 16〜20） | 既定では中継を使います（設定で直接つなぐこともできます） |
+| 4.1〜4.4（API 16〜20） | 中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます） |
 | 5.0 以降（API 21〜） | 不要（直接つなぎます） |
 
 中継の始め方は [companion-proxy/README.md](companion-proxy/README.md) を見てください。

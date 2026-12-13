@@ -81,9 +81,9 @@ flowchart TD
     
     Check -->|"API 21 〜 36<br>(自動: 直接接続 / 任意でプロキシ)"| Direct21["【直接接続モード】<br>OS標準 TLS 1.2/1.3<br>+ 複合 TrustManager (System + PEM)<br>+ HostnameVerifier 明示検証"]
     
-    Check -->|"API 16 〜 19<br>(自動: プロキシ / 任意で直接試行)"| Mode16{"設定選択"}
-    Mode16 -->|"推奨・自動既定"| Proxy["【プロキシ中継モード】<br>companion-proxy (LAN/VPS) へ<br>HTTP + X-Proxy-Token"]
-    Mode16 -->|"直接試行 (一部サーバーのみ)"| Direct16["【TLS 1.2 強制モード】<br>Tls12SocketFactory<br>+ 複合 TrustManager + HostnameVerifier"]
+    Check -->|"API 16 〜 19<br>(自動: 中継の URL があればプロキシ、なければ直接 / 任意で切替)"| Mode16{"設定選択"}
+    Mode16 -->|"中継の URL を設定している"| Proxy["【プロキシ中継モード】<br>companion-proxy (LAN/VPS) へ<br>HTTP + X-Proxy-Token"]
+    Mode16 -->|"中継の URL が空 / 直接を選択"| Direct16["【TLS 1.2 強制モード】<br>Tls12SocketFactory<br>+ 複合 TrustManager + HostnameVerifier"]
     
     Check -->|"API 9 〜 15<br>(自動: プロキシ)"| Proxy
     
@@ -185,7 +185,7 @@ Android 2.3〜4.4（API 9〜19）の端末でも最新モデル（Gemini / Claud
 * **疎通テスト（`/health`）**: アプリの設定画面に「プロキシ接続テスト」ボタンを配置し、ワンタップで PC との疎通を確認できます。
 
 ### 5.3 アプリ側の接続モード設定
-* **接続モード切替**: `自動（API 21+ は直接 / API 20 以下はプロキシ）`・`常に直接`・`常にプロキシ` の 3 択を提供します。
+* **接続モード切替**: `自動（API 21+ は直接 / API 16〜20 は中継の URL があればプロキシ、なければ直接 / API 15 以下はプロキシ）`・`常に直接`・`常にプロキシ` の 3 択を提供します。
 * **ローカルアドレス例外と平文 HTTP ガード**: `常にプロキシ` 選択時でも「LAN 内 Ollama 等への直結をバイパスする」オプションを用意します。なお `RawHttpClient` は生 `Socket` を使うため OS の `NetworkSecurityPolicy` に依存せず、**アプリコード側で `http://` 通信先をプライベート IP / `localhost` / 設定済みプロキシ宛のみに限定し、外部インターネットへの平文 HTTP 送信を遮断する仕組みを主防衛線** とします。
 
 ---

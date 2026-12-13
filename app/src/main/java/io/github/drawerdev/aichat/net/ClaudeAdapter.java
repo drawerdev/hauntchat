@@ -182,7 +182,8 @@ public final class ClaudeAdapter extends ProviderAdapter {
             }
             if ("error".equals(type) || !json.isNull("error")) {
                 String errMsg = extractErrorFromJson(json);
-                return ParseResult.error(errMsg != null ? errMsg : "Anthropic stream error");
+                return ParseResult.error(errMsg != null ? errMsg : "Anthropic stream error",
+                        extractErrorStatus(json));
             }
             if ("message_stop".equals(type)) {
                 return ParseResult.done();

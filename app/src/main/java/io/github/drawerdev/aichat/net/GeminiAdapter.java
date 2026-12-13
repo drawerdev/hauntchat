@@ -160,7 +160,7 @@ public final class GeminiAdapter extends ProviderAdapter {
             JSONObject json = new JSONObject(trimmed);
             String errMsg = extractErrorFromJson(json);
             if (errMsg != null) {
-                return ParseResult.error(errMsg);
+                return ParseResult.error(errMsg, extractErrorStatus(json));
             }
 
             JSONArray candidates = json.optJSONArray("candidates");

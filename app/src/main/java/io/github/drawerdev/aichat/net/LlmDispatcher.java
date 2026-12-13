@@ -15,7 +15,9 @@ import io.github.drawerdev.aichat.security.SecurePrefManager;
 import io.github.drawerdev.aichat.util.I18n;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -26,6 +28,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 /**
  * Coordinates provider adapters, proxy/direct routing, retries,
@@ -54,9 +58,13 @@ public final class LlmDispatcher {
 
         /**
          * Called on the main thread right before {@link #onError}, with what the error report
-         * needs: the HTTP status (0 when there was none) and whether the request went via the proxy.
+         * needs: the HTTP status (0 when there was none), whether the request went via the proxy,
+         * the stage the attempt had reached ("connecting", "waiting", "receiving" or "-"), the
+         * short name of the exception ("in-reply error" for an error inside the reply, "-" when
+         * unknown) and the seconds from the start of the attempt (-1 when unknown).
          */
-        void onErrorDetails(int httpStatus, boolean viaProxy);
+        void onErrorDetails(int httpStatus, boolean viaProxy, String stage, String errorType,
+                            int elapsedSec);
     }
 
     public interface ModelsCallback {
@@ -155,6 +163,11 @@ public final class LlmDispatcher {
             final AttemptState state = new AttemptState();
             RawHttpClient.SseListener listener = new RawHttpClient.SseListener() {
                 @Override
+                public void onStage(int stage) {
+                    state.stage = stage;
+                }
+
+                @Override
                 public void onEvent(String event, String data) {
                     if (cancelToken.isCancelled() || state.failed) {
                         return;
@@ -166,6 +179,7 @@ public final class LlmDispatcher {
                     if (res.errorMessage != null && res.errorMessage.length() > 0) {
                         state.failed = true;
                         state.errorMessage = res.errorMessage;
+                        state.statusCode = res.errorStatus > 0 ? res.errorStatus : -1;
                         return;
                     }
                     if (res.thinkingDelta != null && res.thinkingDelta.length() > 0) {
@@ -174,6 +188,7 @@ public final class LlmDispatcher {
                     }
                     if (res.textDelta != null && res.textDelta.length() > 0) {
                         state.receivedAnyChunk = true;
+                        state.receivedText = true;
                         accumulator.appendContent(res.textDelta);
                     }
                     if (res.done) {
@@ -196,6 +211,12 @@ public final class LlmDispatcher {
                 public void onError(int statusCode, String body, Exception e) {
                     if (cancelToken.isCancelled()) {
                         state.cancelled = true;
+                        return;
+                    }
+                    if (state.errorMessage != null) {
+                        // An error that arrived inside the reply came first; the dropped
+                        // connection after it must not replace its text or number.
+                        state.failed = true;
                         return;
                     }
                     state.failed = true;
@@ -222,15 +243,17 @@ public final class LlmDispatcher {
             }
 
             if (state.receivedAnyChunk) {
-                String msg = state.errorMessage != null
-                        ? state.errorMessage
-                        : buildErrorMessage(state.statusCode, state.errorBody, state.exception, routing.useProxy);
+                String msg = buildFailureMessage(state.statusCode, state.errorBody, state.exception,
+                        state.errorMessage, routing.useProxy, state.receivedText,
+                        state.stage, state.elapsedSec());
                 accumulator.setHttpStatus(state.statusCode);
+                accumulator.setFailureInfo(state.stage, state.errorType(), state.elapsedSec());
                 accumulator.finishError(msg, true);
                 return;
             }
 
-            if (attempt < MAX_RETRIES && isRetryableError(state.statusCode, state.exception, state.errorMessage)) {
+            if (attempt < MAX_RETRIES && isRetryableError(state.statusCode, state.exception, state.errorMessage,
+                    state.stage)) {
                 attempt++;
                 accumulator.dispatchStatus(STATUS_RETRYING, attempt, MAX_RETRIES, state.statusCode);
                 long backoffMs = INITIAL_BACKOFF_MS * (1L << (attempt - 1));
@@ -241,10 +264,10 @@ public final class LlmDispatcher {
                 continue;
             }
 
-            String finalMsg = state.errorMessage != null
-                    ? state.errorMessage
-                    : buildErrorMessage(state.statusCode, state.errorBody, state.exception, routing.useProxy);
+            String finalMsg = buildFailureMessage(state.statusCode, state.errorBody, state.exception,
+                    state.errorMessage, routing.useProxy, false, state.stage, state.elapsedSec());
             accumulator.setHttpStatus(state.statusCode);
+            accumulator.setFailureInfo(state.stage, state.errorType(), state.elapsedSec());
             accumulator.finishError(finalMsg, false);
             return;
         }
@@ -600,10 +623,24 @@ public final class LlmDispatcher {
         } else if (proxyMode == ProxyMode.ALWAYS_PROXY) {
             useProxy = true;
         } else {
-            // ProxyMode.AUTO: API 21+ direct; API 20 and below via proxy
-            useProxy = Build.VERSION.SDK_INT < 21;
+            // ProxyMode.AUTO: see autoUsesProxy
+            useProxy = autoUsesProxy(Build.VERSION.SDK_INT, proxyUrl);
         }
         return new RoutingConfig(useProxy, proxyUrl, proxyToken, delegatedAuth);
+    }
+
+    /**
+     * ProxyMode.AUTO: API 21+ direct; API 16-20 via proxy only if a proxy URL is set
+     * (otherwise direct with forced TLS 1.2); API 15 and below always via proxy.
+     */
+    static boolean autoUsesProxy(int sdkInt, String proxyUrl) {
+        if (sdkInt >= 21) {
+            return false;
+        }
+        if (sdkInt >= 16) {
+            return !isBlank(proxyUrl);
+        }
+        return true;
     }
 
     private static Map<String, String> buildRoutedHeaders(ProviderAdapter adapter,
@@ -672,9 +709,21 @@ public final class LlmDispatcher {
         }
     }
 
-    private static boolean isRetryableError(int statusCode, Exception e, String parsedStreamError) {
+    static boolean isRetryableError(int statusCode, Exception e, String parsedStreamError) {
+        return isRetryableError(statusCode, e, parsedStreamError, RawHttpClient.STAGE_CONNECTING);
+    }
+
+    /**
+     * {@code stage} is where the attempt stopped (RawHttpClient.STAGE_*). A TLS read error
+     * (SSLException) is retried only after the connection was made ("waiting" or "receiving")
+     * and only when it is not a failed handshake, a failed host name check or a certificate
+     * problem: those are never retried.
+     */
+    static boolean isRetryableError(int statusCode, Exception e, String parsedStreamError, int stage) {
         if (parsedStreamError != null) {
-            return false;
+            // An error that arrived inside the reply: retry only when its number says the
+            // server was busy or failing. No number (0 / -1) means retrying would not help.
+            return statusCode == 429 || (statusCode >= 500 && statusCode < 600);
         }
         if (statusCode == 400 || statusCode == 401 || statusCode == 403 || statusCode == 404 || statusCode == 422) {
             return false;
@@ -683,32 +732,105 @@ public final class LlmDispatcher {
             return true;
         }
         if (statusCode <= 0 && e != null) {
-            return !(e instanceof SSLException);
+            return !(e instanceof SSLException) || isTransientSslError((SSLException) e, stage);
         }
         // The reply had started (2xx) and then the connection dropped, e.g. Wi-Fi went away.
         if (statusCode >= 200 && statusCode < 300 && e != null) {
-            return !(e instanceof SSLException);
+            return !(e instanceof SSLException) || isTransientSslError((SSLException) e, stage);
         }
         return false;
     }
 
-    private static String buildErrorMessage(int statusCode, String errorBody, Exception e,
-                                            boolean viaProxy) {
+    private static boolean isTransientSslError(SSLException e, int stage) {
+        if (stage != RawHttpClient.STAGE_WAITING && stage != RawHttpClient.STAGE_RECEIVING) {
+            return false;
+        }
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SSLHandshakeException
+                    || t instanceof SSLPeerUnverifiedException
+                    || t instanceof CertificateException) {
+                return false;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Text shown for a failed reply. {@code streamError} is the text of an error that came
+     * inside the reply (HTTP 200), or null for an HTTP error / dropped connection.
+     * 503 and 529 get a short "overloaded" text; other in-reply errors get "HTTP n: " in front.
+     */
+    static String buildFailureMessage(int statusCode, String errorBody, Exception e,
+                                      String streamError, boolean viaProxy, boolean partial) {
+        return buildFailureMessage(statusCode, errorBody, e, streamError, viaProxy, partial,
+                RawHttpClient.STAGE_CONNECTING, -1);
+    }
+
+    static String buildFailureMessage(int statusCode, String errorBody, Exception e,
+                                      String streamError, boolean viaProxy, boolean partial,
+                                      int stage, int elapsedSec) {
+        if (streamError != null) {
+            String overloaded = overloadedMessage(statusCode, partial);
+            if (overloaded != null) {
+                return overloaded;
+            }
+            return statusCode > 0 ? ("HTTP " + statusCode + ": " + streamError) : streamError;
+        }
         if (viaProxy) {
             String proxyMsg = ProxyMessages.explainProxyError(statusCode, errorBody);
             if (proxyMsg != null) {
                 return proxyMsg;
             }
-            if (statusCode <= 0) {
-                return ProxyMessages.withUnreachableHint(buildErrorMessage(statusCode, errorBody, e), e);
-            }
         }
-        return buildErrorMessage(statusCode, errorBody, e);
+        String overloaded = overloadedMessage(statusCode, partial);
+        if (overloaded != null) {
+            return overloaded;
+        }
+        return buildErrorMessage(statusCode, errorBody, e, viaProxy, stage, elapsedSec);
     }
 
-    private static String buildErrorMessage(int statusCode, String errorBody, Exception e) {
-        if (statusCode >= 200 && statusCode < 300 && e != null) {
-            return interruptedMessage(e);
+    /** Text for "the AI is busy" (503 / 529), or null for any other number. */
+    static String overloadedMessage(int statusCode, boolean partial) {
+        if (statusCode != 503 && statusCode != 529) {
+            return null;
+        }
+        if (partial) {
+            return I18n.tr(
+                    "The AI is overloaded and stopped partway (" + statusCode + "). "
+                            + "Tap \"Continue\", or switch models.",
+                    "AI が混み合っていて、返事が途中で止まりました（" + statusCode + "）。"
+                            + "「続きから」を押すか、モデルを変えてください。");
+        }
+        return I18n.tr(
+                "The AI is overloaded (" + statusCode + "). Wait a little, or switch models.",
+                "AI が混み合っています（" + statusCode + "）。少し待つか、モデルを変えてください。");
+    }
+
+    private static String buildErrorMessage(int statusCode, String errorBody, Exception e,
+                                            boolean viaProxy, int stage, int elapsedSec) {
+        if (viaProxy) {
+            String proxyMsg = ProxyMessages.explainProxyError(statusCode, errorBody);
+            if (proxyMsg != null) {
+                return proxyMsg;
+            }
+            if (statusCode <= 0 && stage == RawHttpClient.STAGE_CONNECTING) {
+                return ProxyMessages.withUnreachableHint(
+                        buildErrorMessage(statusCode, errorBody, e, stage, elapsedSec), e);
+            }
+        }
+        return buildErrorMessage(statusCode, errorBody, e, stage, elapsedSec);
+    }
+
+    private static String buildErrorMessage(int statusCode, String errorBody, Exception e,
+                                            int stage, int elapsedSec) {
+        if (e != null && statusCode >= 200 && statusCode < 300) {
+            return interruptedMessage(e, RawHttpClient.STAGE_RECEIVING, elapsedSec);
+        }
+        if (e != null && statusCode <= 0 && stage == RawHttpClient.STAGE_WAITING) {
+            return interruptedMessage(e, RawHttpClient.STAGE_WAITING, elapsedSec);
         }
         if (statusCode > 0) {
             return ProviderAdapter.extractErrorMessage(statusCode, errorBody);
@@ -723,16 +845,49 @@ public final class LlmDispatcher {
     }
 
     /**
-     * Message for a reply that started (2xx) and then broke off. Without this the user saw
-     * "HTTP Error 200", because the success status was the only number left to show.
+     * Message for an attempt that was connected and then broke off or ran out of time.
+     * {@code stage} is STAGE_WAITING (no reply head yet) or STAGE_RECEIVING (2xx arrived).
+     * The end holds the exception's short name, the seconds since the attempt began (left out
+     * when negative) and the original text, so a saved chat alone shows the cause.
      */
-    public static String interruptedMessage(Exception e) {
-        String detail = e.getMessage() != null && e.getMessage().length() > 0
-                ? e.getMessage() : e.getClass().getSimpleName();
-        return I18n.tr(
-                "The connection dropped while the reply was arriving (for example, Wi-Fi disconnected). ("
-                        + detail + ")",
-                "回答の受信中に通信が切れました（Wi-Fi の切断など）。(" + detail + ")");
+    public static String interruptedMessage(Exception e, int stage, int elapsedSec) {
+        boolean timeout = isTimeout(e);
+        boolean waiting = stage == RawHttpClient.STAGE_WAITING;
+        String en;
+        String ja;
+        if (waiting) {
+            en = timeout ? "No reply arrived in time."
+                    : "The connection broke before the reply arrived.";
+            ja = timeout ? "返事が届かないまま、時間切れになりました。"
+                    : "返事が届く前に、通信が切れました。";
+        } else {
+            en = timeout ? "The rest of the reply did not arrive in time."
+                    : "The connection broke while the reply was arriving.";
+            ja = timeout ? "返事の続きが届かないまま、時間切れになりました。"
+                    : "返事の途中で、通信が切れました。";
+        }
+        StringBuilder tail = new StringBuilder(" (").append(e.getClass().getSimpleName());
+        if (elapsedSec >= 0) {
+            tail.append(", ").append(elapsedSec).append(" s");
+        }
+        String original = e.getMessage();
+        if (original != null && original.length() > 0) {
+            tail.append(": ").append(original);
+        }
+        tail.append(')');
+        return I18n.tr(en + tail, ja + tail);
+    }
+
+    private static boolean isTimeout(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SocketTimeoutException) {
+                return true;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return false;
     }
 
     private static boolean sleepWithCancel(long millis, RawHttpClient.CancelToken cancelToken) {
@@ -920,7 +1075,11 @@ public final class LlmDispatcher {
     }
 
     private static final class AttemptState {
+        int stage = RawHttpClient.STAGE_CONNECTING;
+        final long startNanos = System.nanoTime();
         boolean receivedAnyChunk = false;
+        /** Reply text, not only thinking: the "Continue" button needs some text to go on from. */
+        boolean receivedText = false;
         boolean streamDone = false;
         boolean failed = false;
         boolean cancelled = false;
@@ -928,6 +1087,20 @@ public final class LlmDispatcher {
         String errorBody = "";
         String errorMessage = null;
         Exception exception = null;
+
+        int elapsedSec() {
+            return (int) ((System.nanoTime() - startNanos) / 1000000000L);
+        }
+
+        String errorType() {
+            if (exception != null) {
+                return exception.getClass().getSimpleName();
+            }
+            if (errorMessage != null) {
+                return "in-reply error";
+            }
+            return "-";
+        }
     }
 
     private static final class StreamAccumulator {
@@ -940,9 +1113,18 @@ public final class LlmDispatcher {
         private boolean finished = false;
         private volatile int errorHttpStatus = 0;
         private volatile boolean viaProxy = false;
+        private volatile String errorStage = "-";
+        private volatile String errorType = "-";
+        private volatile int errorElapsedSec = -1;
 
         void setHttpStatus(int status) {
             errorHttpStatus = status;
+        }
+
+        void setFailureInfo(int stage, String type, int elapsedSec) {
+            errorStage = RawHttpClient.stageName(stage);
+            errorType = type != null ? type : "-";
+            errorElapsedSec = elapsedSec;
         }
 
         void setViaProxy(boolean proxy) {
@@ -1097,7 +1279,7 @@ public final class LlmDispatcher {
                         if (content != null) {
                             callback.onContentDelta(content);
                         }
-                        callback.onErrorDetails(errorHttpStatus, viaProxy);
+                        callback.onErrorDetails(errorHttpStatus, viaProxy, errorStage, errorType, errorElapsedSec);
                         callback.onError(message != null ? message : "Request failed", partialPreserved);
                     }
                 }

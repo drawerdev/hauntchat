@@ -29,6 +29,7 @@ import io.github.drawerdev.aichat.model.ChatMessage;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
 import io.github.drawerdev.aichat.util.ErrorReport;
 import io.github.drawerdev.aichat.util.I18n;
+import io.github.drawerdev.aichat.util.InterruptedReply;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -56,6 +57,9 @@ public class MessageAdapter extends BaseAdapter {
 
         /** "Copy error report" (openReportPage=false) or "Report" (true, only when a report URL is set). */
         void onErrorReport(ChatMessage message, boolean openReportPage);
+
+        /** "Continue": ask the AI to carry on a reply that was cut off. */
+        void onContinueMessage(ChatMessage message);
     }
 
     private static final int VIEW_TYPE_LOAD_MORE = 0;
@@ -476,6 +480,16 @@ public class MessageAdapter extends BaseAdapter {
                     ViewGroup.LayoutParams.WRAP_CONTENT));
             row.addView(bodyContainer);
 
+            LinearLayout continueRow = new LinearLayout(context);
+            continueRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams contLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            contLp.topMargin = ThemeTokens.dp(context, 6);
+            continueRow.setLayoutParams(contLp);
+            continueRow.setVisibility(View.GONE);
+            row.addView(continueRow);
+
             LinearLayout actionsRow = new LinearLayout(context);
             actionsRow.setOrientation(LinearLayout.HORIZONTAL);
             actionsRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -511,7 +525,7 @@ public class MessageAdapter extends BaseAdapter {
             row.addView(actionsRow);
 
             holder = new AssistantHolder(row, thinkingPill, thinkingBody, bodyContainer,
-                    actionsRow, copyBtn, speakBtn, regenBtn);
+                    continueRow, actionsRow, copyBtn, speakBtn, regenBtn);
             row.setTag(holder);
             convertView = row;
         } else {
@@ -524,6 +538,9 @@ public class MessageAdapter extends BaseAdapter {
             clearChildAnimations(holder.bodyContainer);
             holder.bodyContainer.removeAllViews();
             holder.actionsRow.setVisibility(View.GONE);
+            clearChildAnimations(holder.continueRow);
+            holder.continueRow.removeAllViews();
+            holder.continueRow.setVisibility(View.GONE);
             if (holder.boundMsgId != -1L) {
                 convertView.clearAnimation();
                 holder.boundMsgId = -1L;
@@ -619,6 +636,28 @@ public class MessageAdapter extends BaseAdapter {
                     isMsgStreaming,
                     theme,
                     chatFontSizeSp);
+        }
+
+        // Under the body: "Continue" for the last reply when it was cut off, or the waiting
+        // status while a continuation has not produced text yet. The row is reused, so it is
+        // emptied on every bind and only filled for that one message.
+        boolean showContinue = !streamingActive && !msg.isError
+                && !messages.isEmpty() && messages.get(messages.size() - 1) == msg
+                && InterruptedReply.isInterrupted(msg.content);
+        boolean showStatus = isMsgStreaming && msg.content != null && msg.content.length() > 0
+                && streamingStatus != null && streamingStatus.length() > 0;
+        if (showContinue) {
+            clearChildAnimations(holder.continueRow);
+            holder.continueRow.removeAllViews();
+            holder.continueRow.addView(createContinueButton(msg));
+            holder.continueRow.setVisibility(View.VISIBLE);
+        } else if (showStatus) {
+            renderStreamingStatusIndicator(holder.continueRow);
+            holder.continueRow.setVisibility(View.VISIBLE);
+        } else {
+            clearChildAnimations(holder.continueRow);
+            holder.continueRow.removeAllViews();
+            holder.continueRow.setVisibility(View.GONE);
         }
 
         if (isMsgStreaming) {
@@ -891,6 +930,7 @@ public class MessageAdapter extends BaseAdapter {
         final TextView thinkingPill;
         final TextView thinkingBody;
         final LinearLayout bodyContainer;
+        final LinearLayout continueRow;
         final LinearLayout actionsRow;
         final LinearLayout copyBtn;
         final LinearLayout speakBtn;
@@ -902,6 +942,7 @@ public class MessageAdapter extends BaseAdapter {
                 TextView thinkingPill,
                 TextView thinkingBody,
                 LinearLayout bodyContainer,
+                LinearLayout continueRow,
                 LinearLayout actionsRow,
                 LinearLayout copyBtn,
                 LinearLayout speakBtn,
@@ -909,6 +950,7 @@ public class MessageAdapter extends BaseAdapter {
             this.thinkingPill = thinkingPill;
             this.thinkingBody = thinkingBody;
             this.bodyContainer = bodyContainer;
+            this.continueRow = continueRow;
             this.actionsRow = actionsRow;
             this.copyBtn = copyBtn;
             this.speakBtn = speakBtn;
@@ -941,7 +983,35 @@ public class MessageAdapter extends BaseAdapter {
         }
     }
 
+    private TextView createContinueButton(final ChatMessage msg) {
+        TextView btn = createPillButton(I18n.tr("Continue", "続きから"));
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                IconFactory.playTapBounce(v);
+                if (listener != null) {
+                    listener.onContinueMessage(msg);
+                }
+            }
+        });
+        return btn;
+    }
+
     private TextView createErrorReportButton(final ChatMessage msg, String label, final boolean openPage) {
+        TextView btn = createPillButton(label);
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                IconFactory.playTapBounce(v);
+                if (listener != null) {
+                    listener.onErrorReport(msg, openPage);
+                }
+            }
+        });
+        return btn;
+    }
+
+    private TextView createPillButton(String label) {
         TextView btn = new TextView(context);
         btn.setText(label);
         btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11, chatFontSizeSp - 3));
@@ -957,15 +1027,6 @@ public class MessageAdapter extends BaseAdapter {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = ThemeTokens.dp(context, 6);
         btn.setLayoutParams(lp);
-        btn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                IconFactory.playTapBounce(v);
-                if (listener != null) {
-                    listener.onErrorReport(msg, openPage);
-                }
-            }
-        });
         return btn;
     }
 }

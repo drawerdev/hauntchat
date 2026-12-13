@@ -35,6 +35,9 @@ public final class ErrorReport {
             "\\b(?:sk|pk|rk|gsk|xai|sess)[-_][A-Za-z0-9_-]{12,}|\\bAIza[0-9A-Za-z_-]{20,}");
     private static final Pattern LONG_OPAQUE = Pattern.compile("\\b[A-Za-z0-9_-]{40,}\\b");
 
+    /** Marker: the form without stage details prints no Stage / Error type / Elapsed lines. */
+    private static final String NO_STAGE_LINES = new String("");
+
     private ErrorReport() {}
 
     public static boolean hasReportUrl() {
@@ -55,6 +58,28 @@ public final class ErrorReport {
                                int httpStatus,
                                String errorMessage,
                                String... secrets) {
+        return build(appVersion, androidRelease, apiLevel, device, providerName, modelId,
+                connectionMode, httpStatus, NO_STAGE_LINES, null, -1, errorMessage, secrets);
+    }
+
+    /**
+     * Same as the form above, with three more lines after the HTTP status: the stage
+     * ("connecting", "waiting" or "receiving"), the short exception name and the seconds the
+     * attempt took. Each shows "-" when unknown (null, empty or a negative number).
+     */
+    public static String build(String appVersion,
+                               String androidRelease,
+                               int apiLevel,
+                               String device,
+                               String providerName,
+                               String modelId,
+                               String connectionMode,
+                               int httpStatus,
+                               String stage,
+                               String errorType,
+                               int elapsedSec,
+                               String errorMessage,
+                               String... secrets) {
         StringBuilder sb = new StringBuilder();
         sb.append("HauntChat error report\n");
         sb.append("App: ").append(orUnknown(appVersion)).append('\n');
@@ -65,6 +90,11 @@ public final class ErrorReport {
         sb.append("Model: ").append(orUnknown(sanitize(modelId, secrets))).append('\n');
         sb.append("Connection: ").append(orUnknown(connectionMode)).append('\n');
         sb.append("HTTP status: ").append(httpStatus > 0 ? String.valueOf(httpStatus) : "-").append('\n');
+        if (stage != NO_STAGE_LINES) {
+            sb.append("Stage: ").append(orDash(sanitize(stage, secrets))).append('\n');
+            sb.append("Error type: ").append(orDash(sanitize(errorType, secrets))).append('\n');
+            sb.append("Elapsed: ").append(elapsedSec >= 0 ? elapsedSec + " s" : "-").append('\n');
+        }
         sb.append("Error: ").append(orUnknown(sanitize(errorMessage, secrets))).append('\n');
         return sb.toString();
     }
@@ -99,6 +129,10 @@ public final class ErrorReport {
             out = out.substring(0, MAX_ERROR_CHARS) + "…";
         }
         return out;
+    }
+
+    private static String orDash(String s) {
+        return s != null && s.trim().length() > 0 ? s.trim() : "-";
     }
 
     private static String orUnknown(String s) {

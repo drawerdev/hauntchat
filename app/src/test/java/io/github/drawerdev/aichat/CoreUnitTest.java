@@ -116,6 +116,9 @@ public class CoreUnitTest {
                 "{\"hello\":true}",
                 new RawHttpClient.SseListener() {
                     @Override
+                    public void onStage(int stage) {}
+
+                    @Override
                     public void onEvent(String event, String data) {
                         events.add(event);
                         dataList.add(data);
@@ -190,6 +193,9 @@ public class CoreUnitTest {
                 Collections.<String, String>emptyMap(),
                 "{}",
                 new RawHttpClient.SseListener() {
+                    @Override
+                    public void onStage(int stage) {}
+
                     @Override
                     public void onEvent(String event, String data) {}
 
@@ -373,7 +379,8 @@ public class CoreUnitTest {
             public void onError(String message, boolean partialPreserved) {}
 
             @Override
-            public void onErrorDetails(int httpStatus, boolean viaProxy) {}
+            public void onErrorDetails(int httpStatus, boolean viaProxy, String stage,
+                                       String errorType, int elapsedSec) {}
         };
         cb.onStatus(LlmDispatcher.STATUS_CONNECTING, 0, 2, 0);
         cb.onStatus(LlmDispatcher.STATUS_RETRYING, 1, 2, 503);
@@ -680,6 +687,19 @@ public class CoreUnitTest {
         Assert.assertTrue(minimal.contains("Connection: unknown"));
         Assert.assertTrue(minimal.contains("Error: Connection reset"));
 
+        Assert.assertFalse(minimal.contains("Stage:"));
+
+        // New form: three more lines after the HTTP status
+        String staged = ErrorReport.build("0.1.2 (3)", "5.1", 22, "Acme Phone",
+                "OpenAI", "gpt-5.2", ErrorReport.MODE_PROXY, 0, "waiting", "SSLException", 12,
+                "boom " + apiKey + " https://h.example.net/v1/chat?key=zzzz", apiKey);
+        Assert.assertTrue(staged.contains("HTTP status: -\nStage: waiting\nError type: SSLException\nElapsed: 12 s\nError: "));
+        Assert.assertFalse(staged.contains(apiKey));
+        Assert.assertFalse(staged.contains("/v1/chat"));
+        String unknown = ErrorReport.build(null, "5.1", 22, null, "OpenAI", "m",
+                ErrorReport.MODE_UNKNOWN, 0, null, null, -1, "x");
+        Assert.assertTrue(unknown.contains("Stage: -\nError type: -\nElapsed: -\n"));
+
         // Very long errors are cut off
         StringBuilder longErr = new StringBuilder();
         for (int i = 0; i < 1000; i++) {
@@ -883,15 +903,17 @@ public class CoreUnitTest {
     public void testInterruptedStreamMessage() {
         try {
             I18n.setLanguageMode(I18n.LANG_JA);
-            String ja = LlmDispatcher.interruptedMessage(new java.net.SocketException("Connection timed out"));
-            Assert.assertTrue(ja.contains("通信が切れました"));
-            Assert.assertTrue(ja.contains("Connection timed out"));
+            String ja = LlmDispatcher.interruptedMessage(
+                    new java.net.SocketException("Connection timed out"), RawHttpClient.STAGE_RECEIVING, 7);
+            Assert.assertTrue(ja.contains("返事の途中で、通信が切れました。"));
+            Assert.assertTrue(ja.endsWith(" (SocketException, 7 s: Connection timed out)"));
+            Assert.assertFalse(ja.contains("Wi-Fi"));
             Assert.assertFalse(ja.contains("200"));
 
             I18n.setLanguageMode(I18n.LANG_EN);
-            String en = LlmDispatcher.interruptedMessage(new java.net.SocketTimeoutException());
-            Assert.assertTrue(en.contains("connection dropped"));
-            Assert.assertTrue(en.contains("SocketTimeoutException"));
+            String en = LlmDispatcher.interruptedMessage(
+                    new java.net.SocketTimeoutException(), RawHttpClient.STAGE_RECEIVING, 120);
+            Assert.assertEquals("The rest of the reply did not arrive in time. (SocketTimeoutException, 120 s)", en);
         } finally {
             I18n.setLanguageMode(I18n.LANG_AUTO);
         }

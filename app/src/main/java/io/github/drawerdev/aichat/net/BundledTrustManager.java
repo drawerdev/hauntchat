@@ -32,12 +32,13 @@ public final class BundledTrustManager implements X509TrustManager {
 
     private final X509TrustManager systemTrustManager;
     private final X509TrustManager bundledTrustManager;
-    private final X509Certificate[] acceptedIssuers;
+    // Built lazily: getAcceptedIssuers() on Android 4.x opens and parses every system CA file,
+    // which froze startup for about 20 seconds on one phone.
+    private volatile X509Certificate[] acceptedIssuers;
 
-    private BundledTrustManager(X509TrustManager systemTrustManager, X509TrustManager bundledTrustManager) {
+    BundledTrustManager(X509TrustManager systemTrustManager, X509TrustManager bundledTrustManager) {
         this.systemTrustManager = systemTrustManager;
         this.bundledTrustManager = bundledTrustManager;
-        this.acceptedIssuers = mergeAcceptedIssuers(systemTrustManager, bundledTrustManager);
     }
 
     public static BundledTrustManager create(Context context) {
@@ -196,6 +197,16 @@ public final class BundledTrustManager implements X509TrustManager {
 
     @Override
     public X509Certificate[] getAcceptedIssuers() {
-        return acceptedIssuers.clone();
+        X509Certificate[] result = acceptedIssuers;
+        if (result == null) {
+            synchronized (this) {
+                result = acceptedIssuers;
+                if (result == null) {
+                    result = mergeAcceptedIssuers(systemTrustManager, bundledTrustManager);
+                    acceptedIssuers = result;
+                }
+            }
+        }
+        return result.clone();
     }
 }

@@ -43,7 +43,7 @@ import javax.net.ssl.TrustManager;
 public final class RawHttpClient {
     public static final int DEFAULT_CONNECT_TIMEOUT_MS = 10000;
     public static final int DEFAULT_INITIAL_READ_TIMEOUT_MS = 90000;
-    public static final int DEFAULT_STREAM_IDLE_TIMEOUT_MS = 30000;
+    public static final int DEFAULT_STREAM_IDLE_TIMEOUT_MS = 120000;
 
     private static final int IO_BUFFER_SIZE = 4096;
     private static final int MAX_LINE_BYTES = 1024 * 1024;
@@ -84,7 +84,29 @@ public final class RawHttpClient {
         }
     }
 
+    /** Name resolution, connecting, TLS handshake and host name check. */
+    public static final int STAGE_CONNECTING = 1;
+    /** Connected; the request is being sent and the head of the reply is awaited. */
+    public static final int STAGE_WAITING = 2;
+    /** An HTTP status has arrived. */
+    public static final int STAGE_RECEIVING = 3;
+
+    public static String stageName(int stage) {
+        switch (stage) {
+            case STAGE_CONNECTING:
+                return "connecting";
+            case STAGE_WAITING:
+                return "waiting";
+            case STAGE_RECEIVING:
+                return "receiving";
+            default:
+                return "-";
+        }
+    }
+
     public interface SseListener {
+        /** One of the STAGE_ values; called when a stage is reached after connecting. */
+        void onStage(int stage);
         void onEvent(String event, String data);
         void onComplete();
         void onError(int statusCode, String body, Exception e);
@@ -230,6 +252,7 @@ public final class RawHttpClient {
             }
             ParsedUrl parsed = parseAndValidateUrl(url);
             socket = openConnectedSocket(parsed, DEFAULT_CONNECT_TIMEOUT_MS, DEFAULT_INITIAL_READ_TIMEOUT_MS);
+            listener.onStage(STAGE_WAITING);
             if (cancelToken != null) {
                 cancelToken.attachSocket(socket);
                 if (cancelToken.isCancelled()) {
@@ -245,6 +268,7 @@ public final class RawHttpClient {
 
             ResponseHead head = readResponseHead(in);
             statusCode = head.statusCode;
+            listener.onStage(STAGE_RECEIVING);
             InputStream bodyStream = wrapBodyStream(in, head, method);
 
             if (statusCode < 200 || statusCode >= 300) {
