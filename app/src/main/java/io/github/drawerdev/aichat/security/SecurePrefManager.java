@@ -45,6 +45,7 @@ public final class SecurePrefManager {
     private static final String KEY_MAX_IMAGE_EDGE_PX = "max_image_edge_px";
     private static final String KEY_CHAT_FONT_SIZE_SP = "chat_font_size_sp";
     private static final String KEY_LANGUAGE_MODE = "language_mode";
+    private static final String KEY_HARD_KEYBOARD_MODE = "hard_keyboard_mode";
     private static final String KEY_SAVED_MODELS_PREFIX = "saved_models_";
 
     public static final int DEFAULT_CHAT_FONT_SIZE_SP = 15;
@@ -136,6 +137,16 @@ public final class SecurePrefManager {
     public void setLanguageMode(String mode) {
         String clean = (mode != null && mode.trim().length() > 0) ? mode.trim() : "auto";
         prefs.edit().putString(KEY_LANGUAGE_MODE, clean).apply();
+    }
+
+    public String getHardKeyboardMode() {
+        return io.github.drawerdev.aichat.util.HardKeyboard.normalizeMode(
+                prefs.getString(KEY_HARD_KEYBOARD_MODE, "auto"));
+    }
+
+    public void setHardKeyboardMode(String mode) {
+        prefs.edit().putString(KEY_HARD_KEYBOARD_MODE,
+                io.github.drawerdev.aichat.util.HardKeyboard.normalizeMode(mode)).apply();
     }
 
     public List<ModelInfo> getSavedModels(String providerId) {

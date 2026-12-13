@@ -45,6 +45,8 @@ public class SettingsDialog {
     public interface SettingsListener {
         void onThemeChanged(boolean isDark);
         void onSettingsSaved();
+        /** The physical-keyboard setting changed; apply it right away. */
+        void onHardKeyboardModeChanged();
         void onExportJsonRequested();
         void onImportJsonRequested();
         void onExportMarkdownRequested();
@@ -83,6 +85,12 @@ public class SettingsDialog {
     private final int[] chatFontSizeValues = new int[]{13, 15, 18, 21};
     private TextView chatFontLabel;
     private TextView[] chatFontPills;
+    private TextView[] hardKeyboardPills;
+    private String hardKeyboardModeDraft;
+    private static final String[] HARD_KEYBOARD_MODES = new String[]{
+            io.github.drawerdev.aichat.util.HardKeyboard.MODE_AUTO,
+            io.github.drawerdev.aichat.util.HardKeyboard.MODE_ON,
+            io.github.drawerdev.aichat.util.HardKeyboard.MODE_OFF};
     private final int[] imageEdgeValues = new int[]{512, 768, 1024};
     private TextView[] imageEdgePills;
     private TextView[] providerPills;
@@ -137,6 +145,7 @@ public class SettingsDialog {
         theme = ThemeTokens.of(darkThemeDraft);
         chatFontSizeDraft = normalizeChatFontSize(prefManager.getChatFontSizeSp());
         imageMaxEdgeDraft = normalizeImageEdge(prefManager.getMaxImageEdgePx());
+        hardKeyboardModeDraft = prefManager.getHardKeyboardMode();
         proxyModeDraft = prefManager.getProxyMode();
         String pUrl = prefManager.getProxyUrl();
         proxyUrlDraft = pUrl != null ? pUrl : "";
@@ -421,6 +430,46 @@ public class SettingsDialog {
             fontRow.addView(pill);
         }
         card.addView(fontRow);
+
+        card.addView(createFieldLabel(I18n.tr("Physical keyboard", "物理キーボード")));
+        LinearLayout hkRow = new LinearLayout(context);
+        hkRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams hkLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hkLp.bottomMargin = ThemeTokens.dp(context, 4);
+        hkRow.setLayoutParams(hkLp);
+        String[] hkLabels = new String[]{
+                I18n.tr("Auto", "自動"),
+                I18n.tr("On", "オン"),
+                I18n.tr("Off", "オフ")
+        };
+        hardKeyboardPills = new TextView[HARD_KEYBOARD_MODES.length];
+        for (int i = 0; i < HARD_KEYBOARD_MODES.length; i++) {
+            final String hkMode = HARD_KEYBOARD_MODES[i];
+            hardKeyboardPills[i] = createSegmentPill(hkLabels[i],
+                    hkMode.equals(hardKeyboardModeDraft), new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (!hkMode.equals(hardKeyboardModeDraft)) {
+                                hardKeyboardModeDraft = hkMode;
+                                persistToggleSettings();
+                                for (int k = 0; k < hardKeyboardPills.length; k++) {
+                                    applySegmentPillStyle(hardKeyboardPills[k],
+                                            HARD_KEYBOARD_MODES[k].equals(hardKeyboardModeDraft));
+                                }
+                                listener.onHardKeyboardModeChanged();
+                            }
+                        }
+                    }, i < HARD_KEYBOARD_MODES.length - 1);
+            hkRow.addView(hardKeyboardPills[i]);
+        }
+        card.addView(hkRow);
+        TextView hkNote = createAboutText(I18n.tr(
+                "Press Enter twice to send. The message box stays ready for typing. Choose On if your phone has a keyboard but Auto does not work.",
+                "Enter を 2 回続けて押すと送ります。入力欄にはそのまま打てます。キーボードのある機種で自動が効かないときは「オン」にしてください。"),
+                11, false, theme.subText);
+        ((LinearLayout.LayoutParams) hkNote.getLayoutParams()).bottomMargin = ThemeTokens.dp(context, 10);
+        card.addView(hkNote);
 
         card.addView(createFieldLabel(I18n.tr("Vision Image Max Long Edge", "Vision 送信画像 長辺上限")));
         LinearLayout edgeRow = new LinearLayout(context);
@@ -1136,6 +1185,7 @@ public class SettingsDialog {
         prefManager.setDarkTheme(darkThemeDraft);
         prefManager.setChatFontSizeSp(chatFontSizeDraft);
         prefManager.setMaxImageEdgePx(imageMaxEdgeDraft);
+        prefManager.setHardKeyboardMode(hardKeyboardModeDraft);
         prefManager.setProxyMode(proxyModeDraft);
         prefManager.setProxyDelegatedAuth(delegateAuthDraft);
         prefManager.setProxyBypassLocal(bypassLanDraft);

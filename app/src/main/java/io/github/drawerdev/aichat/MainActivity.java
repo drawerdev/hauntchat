@@ -65,6 +65,7 @@ import io.github.drawerdev.aichat.ui.SettingsDialog;
 import io.github.drawerdev.aichat.ui.SlidePanelContainer;
 import io.github.drawerdev.aichat.ui.SystemPromptDialog;
 import io.github.drawerdev.aichat.ui.ThemeTokens;
+import io.github.drawerdev.aichat.util.HardKeyboard;
 import io.github.drawerdev.aichat.util.I18n;
 import io.github.drawerdev.aichat.util.InterruptedReply;
 import io.github.drawerdev.aichat.util.LocalizedText;
@@ -296,7 +297,157 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            focusPromptForHardKeyboard();
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyHardKeyboardMode();
+        focusPromptForHardKeyboard();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (hardKeyboardMode && event != null
+                && event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                && HardKeyboard.isPlainTypingKey(event.isPrintingKey(), event.getMetaState())
+                && promptInput != null
+                && !promptInput.hasFocus()
+                && !(getCurrentFocus() instanceof EditText)
+                && !(slideContainer != null && slideContainer.isDrawerOpen())
+                && !prefs.isLocked()) {
+            promptInput.requestFocus();
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /** True while Enter-twice-to-send and the always-ready input field are on. */
+    private boolean hardKeyboardMode = false;
+    private TextWatcher doubleEnterWatcher;
+    private Runnable pendingDoubleEnterSend;
+    private long lastLineBreakAt;
+
+    /** Delay before a double Enter sends; a held Enter key adds a line break about every 115 ms. */
+    private static final long DOUBLE_ENTER_SEND_DELAY_MS = 200L;
+
+    private void applyHardKeyboardMode() {
+        if (promptInput == null) {
+            return;
+        }
+        android.content.res.Configuration cfg = getResources().getConfiguration();
+        boolean want = HardKeyboard.isEnabled(prefs.getHardKeyboardMode(), cfg.keyboard, cfg.hardKeyboardHidden);
+        if (want == hardKeyboardMode) {
+            return;
+        }
+        hardKeyboardMode = want;
+        if (want) {
+            doubleEnterWatcher = new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    // Any change cancels a pending send, so the repeats of a held Enter key stop
+                    // the send that its first repeat (the "second Enter") started.
+                    cancelPendingDoubleEnterSend();
+                    long sinceLast = android.os.SystemClock.uptimeMillis() - lastLineBreakAt;
+                    if (count == 1 && s.charAt(start) == '\n') {
+                        lastLineBreakAt += sinceLast;
+                    }
+                    if (HardKeyboard.isDoubleEnter(s, start, before, count, sinceLast)) {
+                        pendingDoubleEnterSend = new Runnable() {
+                            @Override
+                            public void run() {
+                                pendingDoubleEnterSend = null;
+                                runDoubleEnterSend();
+                            }
+                        };
+                        promptInput.postDelayed(pendingDoubleEnterSend, DOUBLE_ENTER_SEND_DELAY_MS);
+                    }
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                }
+            };
+            promptInput.addTextChangedListener(doubleEnterWatcher);
+        } else {
+            disableDoubleEnterWatcher();
+        }
+    }
+
+    private void cancelPendingDoubleEnterSend() {
+        if (pendingDoubleEnterSend != null && promptInput != null) {
+            promptInput.removeCallbacks(pendingDoubleEnterSend);
+        }
+        pendingDoubleEnterSend = null;
+    }
+
+    private void disableDoubleEnterWatcher() {
+        cancelPendingDoubleEnterSend();
+        if (doubleEnterWatcher != null && promptInput != null) {
+            promptInput.removeTextChangedListener(doubleEnterWatcher);
+        }
+        doubleEnterWatcher = null;
+    }
+
+    private void runDoubleEnterSend() {
+        if (!hardKeyboardMode || promptInput == null) {
+            return;
+        }
+        if (isStreaming) {
+            // Keep the message but drop the two line breaks, so Enter twice works again later.
+            Editable kept = promptInput.getText();
+            kept.delete(Math.max(0, kept.length() - 2), kept.length());
+            return;
+        }
+        String text = promptInput.getText().toString();
+        if (text.trim().length() == 0 && pendingAttachments.isEmpty()) {
+            promptInput.setText("");
+            return;
+        }
+        sendUserMessage();
+    }
+
+    /** Applies the physical-keyboard setting right away (settings screen). */
+    private void onHardKeyboardSettingChanged() {
+        applyHardKeyboardMode();
+        focusPromptForHardKeyboard();
+    }
+
+    private void focusPromptForHardKeyboard() {
+        if (!hardKeyboardMode || promptInput == null || prefs == null || prefs.isLocked()
+                || (slideContainer != null && slideContainer.isDrawerOpen())) {
+            return;
+        }
+        promptInput.requestFocus();
+        // Right after window focus the system may ignore showSoftInput; ask again after a post.
+        promptInput.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!hardKeyboardMode || !hasWindowFocus() || promptInput == null
+                        || !promptInput.hasFocus() || prefs.isLocked()
+                        || (slideContainer != null && slideContainer.isDrawerOpen())) {
+                    return;
+                }
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                        getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.showSoftInput(promptInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                }
+            }
+        });
+    }
+
+    @Override
     protected void onPause() {
+        cancelPendingDoubleEnterSend();
         if (welcomeGhostView != null) {
             welcomeGhostView.clearAnimation();
         }
@@ -305,6 +456,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        disableDoubleEnterWatcher();
         stopStreamStatusTicker();
         if (welcomeGhostView != null) {
             welcomeGhostView.clearAnimation();
@@ -367,6 +519,8 @@ public class MainActivity extends Activity {
                 setBackInterceptionEnabled(isOpen);
                 if (isOpen) {
                     refreshThreadList(drawerSearchInput != null ? drawerSearchInput.getText().toString() : "");
+                } else {
+                    focusPromptForHardKeyboard();
                 }
             }
         });
@@ -693,6 +847,7 @@ public class MainActivity extends Activity {
         inputLp.rightMargin = dp(4);
         promptInput.setLayoutParams(inputLp);
         composerBar.addView(promptInput);
+        applyHardKeyboardMode();
 
         micIconBtn = new ImageView(this);
         micIconBtn.setLayoutParams(new LinearLayout.LayoutParams(btnDim, btnDim));
@@ -1183,6 +1338,7 @@ public class MainActivity extends Activity {
         if (threadListAdapter != null) {
             threadListAdapter.notifyDataSetChanged();
         }
+        focusPromptForHardKeyboard();
     }
 
     private void loadThread(ChatThread thread) {
@@ -1218,6 +1374,7 @@ public class MainActivity extends Activity {
         if (threadListAdapter != null) {
             threadListAdapter.notifyDataSetChanged();
         }
+        focusPromptForHardKeyboard();
     }
 
     private void loadOlderMessages() {
@@ -1285,7 +1442,9 @@ public class MainActivity extends Activity {
         }
 
         promptInput.setText("");
-        ThemeTokens.dismissInputFocus(promptInput, mainRoot);
+        if (!hardKeyboardMode) {
+            ThemeTokens.dismissInputFocus(promptInput, mainRoot);
+        }
         long now = System.currentTimeMillis();
 
         final boolean isNewThread = (currentThread == null);
@@ -1844,6 +2003,11 @@ public class MainActivity extends Activity {
                     @Override
                     public void onSettingsSaved() {
                         applyTheme();
+                    }
+
+                    @Override
+                    public void onHardKeyboardModeChanged() {
+                        onHardKeyboardSettingChanged();
                     }
 
                     @Override

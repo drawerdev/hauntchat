@@ -203,7 +203,7 @@ public final class RawHttpClient {
         try {
             ParsedUrl parsed = parseAndValidateUrl(url);
             socket = openConnectedSocket(parsed, connectTimeoutMs, readTimeoutMs);
-            BufferedInputStream in = new BufferedInputStream(socket.getInputStream(), IO_BUFFER_SIZE);
+            BufferedInputStream in = new BufferedInputStream(new RetryingInputStream(socket.getInputStream()), IO_BUFFER_SIZE);
             OutputStream out = socket.getOutputStream();
 
             writeHttpRequest(out, method, parsed, headers, jsonBody, "application/json");
@@ -260,7 +260,7 @@ public final class RawHttpClient {
                 }
             }
 
-            BufferedInputStream in = new BufferedInputStream(socket.getInputStream(), IO_BUFFER_SIZE);
+            BufferedInputStream in = new BufferedInputStream(new RetryingInputStream(socket.getInputStream()), IO_BUFFER_SIZE);
             OutputStream out = socket.getOutputStream();
 
             String accept = ndjsonMode ? "application/x-ndjson, application/json" : "text/event-stream";
