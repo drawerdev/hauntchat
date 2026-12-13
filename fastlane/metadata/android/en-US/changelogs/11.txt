@@ -1,0 +1,7 @@
+Now tested on BlackBerry 10 (BlackBerry Classic).
+
+* Faster start: about 20 seconds down to 1 on the BlackBerry Classic.
+* Android 4.4 and older connects directly when no relay URL is set. This works with Google Gemini; most others need the relay.
+* Busy AI services and dropped connections are retried. A reply cut off partway keeps its text and may offer "Continue".
+* New "Physical keyboard" setting: press Enter twice to send.
+* Error reports now include the stage, error type and seconds.

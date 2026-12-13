@@ -156,7 +156,14 @@ public class CoreUnitTest {
                 Socket sock = null;
                 try {
                     sock = server.accept();
-                    sock.getInputStream().read(new byte[512]);
+                    // Read the whole request (headers and body arrive in separate writes): closing
+                    // with unread data resets the connection, and the client may lose the reply.
+                    InputStream in = sock.getInputStream();
+                    StringBuilder request = new StringBuilder();
+                    int c;
+                    while (request.indexOf("\r\n\r\n{}") < 0 && (c = in.read()) != -1) {
+                        request.append((char) c);
+                    }
                     String jsonErr = "{\"error\":{\"message\":\"Invalid API key\"}}";
                     byte[] body = jsonErr.getBytes("UTF-8");
                     String resp = "HTTP/1.1 401 Unauthorized\r\n"

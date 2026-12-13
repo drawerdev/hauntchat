@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3+ · 0.3 MB · GPL-3.0-or-later</strong>
+  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3+ / BlackBerry 10 · 0.3 MB · GPL-3.0-or-later</strong>
 </p>
 
 <p align="center">
@@ -30,6 +30,11 @@
 
 <p align="center">
   <sub>Screenshots: Sony Xperia acro HD (SO-03D), Android 4.0.4. The chat is a sample made for the screenshots.</sub>
+</p>
+
+<p align="center">
+  Also runs on <strong>BlackBerry 10</strong>: tested on a BlackBerry Classic. <a href="#blackberry-10">How to use it</a><br>
+  <strong>BlackBerry 10</strong> でも動きます（BlackBerry Classic で確認）。<a href="#blackberry-10-1">使い方</a>
 </p>
 
 ---
@@ -56,6 +61,23 @@ Copies from anywhere else may be fake.
 
 On Android 2.x–4.x, download the APK on a PC or another phone, then copy it to the device.
 
+### BlackBerry 10
+
+Still have a BlackBerry? The same APK runs on BlackBerry 10. You can chat with the physical keyboard,
+and the phone connects to Google Gemini directly, with no PC relay. Most other services need the
+relay (see the table under "Designed for").
+
+1. Copy the APK to the phone, open it from the file manager, and allow apps from other sources if asked.
+2. In HauntChat, open Settings, enter your API key and pick a model.
+3. To type and send without touching the screen, set "Physical keyboard" to **On** in Settings
+   ("Auto" does not detect the keyboard on the BlackBerry Classic). Enter adds a line break;
+   pressing it again on the empty last line sends.
+
+Tested on one phone only: a BlackBerry Classic (SQC100-1) with BlackBerry 10.3.3, rooted, with extra
+CA certificates installed. Other models, and phones that are not rooted, are untested. Voice input is
+not available, and replies cannot be read aloud in Japanese. API keys are only obfuscated on the
+phone (see "API keys: please read"). Please tell us how it runs on yours.
+
 ### Designed for
 
 | | |
@@ -63,15 +85,24 @@ On Android 2.x–4.x, download the APK on a PC or another phone, then copy it to
 | minSdk | 9 (Android 2.3) |
 | targetSdk | 36 (Android 16) |
 
-Old Android versions cannot handle the TLS that today's AI APIs require, so they connect through
-the companion relay (`companion-proxy/`, Python 3 standard library only) running on a PC in the
-same LAN:
+Android 5.0 and later connects directly. Android 4.4 and older only has older encryption, and most
+AI services refuse it. Those phones can go through the companion relay (`companion-proxy/`, Python 3
+standard library only) running on a PC in the same LAN. What the author found in December 2026:
 
-| Android | Relay |
-|---|---|
-| 2.3–4.0 (API 9–15) | **Required** |
-| 4.1–4.4 (API 16–20) | Used if a relay URL is set; otherwise direct (you can change this in Settings) |
-| 5.0 and later (API 21+) | Not needed (direct) |
+| Android | Google Gemini | OpenRouter, OpenAI, Anthropic Claude |
+|---|---|---|
+| 2.3–4.0 (API 9–15) | Direct, or through the relay | **Relay required** |
+| 4.1–4.4 (API 16–20) | Direct, or through the relay | **Relay required** |
+| 5.0 and later (API 21+) | Direct | Direct |
+
+- The refusals were checked on 2.3.7 and 4.4.2 emulators. DeepSeek and Ollama's cloud refused both too.
+- OpenAI-compatible services differ. Sakura's AI service (api.ai.sakura.ad.jp) accepted the connection
+  from the 4.4.2 emulator, but not from 2.3.7; a chat has not been tried.
+- On Android 4.4 and older, "Auto" uses the relay if you set its URL, and connects directly if not.
+  You can change this in Settings.
+- **On Android 2.3–4.0 the direct connection uses TLS 1.0, which is weak by today's standards**, and
+  your API key travels over it. The app still checks the server's certificate. Google may stop
+  accepting it at any time. The relay is the safer choice.
 
 See [companion-proxy/README.md](companion-proxy/README.md) to start the relay.
 
@@ -111,11 +142,13 @@ report it (see "Report a problem").
 
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
-| Sony Ericsson Xperia arc (SO-01C) | 2.3.4 | real phone | Everything, through the relay on a PC | 2026-12 |
-| Sony Xperia acro HD (SO-03D) | 4.0.4 | real phone | Chat through the relay on a PC (Google Gemini), the relay's proxy auth, the screen with the keyboard open | 2026-12 |
+| Sony Ericsson Xperia arc (SO-01C) | 2.3.4 | real phone | Everything, through the relay on a PC; chat with Google Gemini over a direct connection | 2026-12 |
+| Sony Xperia acro HD (SO-03D) | 4.0.4 | real phone | Chat with Google Gemini, both through the relay on a PC and over a direct connection, the relay's proxy auth, the screen with the keyboard open | 2026-12 |
+| BlackBerry Classic (SQC100-1) | BlackBerry 10.3.3 (Android 4.3 runtime) | real phone, rooted | Direct connection: chat with Google Gemini, the model list, typing and sending with the physical keyboard | 2026-12 |
 | Vodafone VFD 200 | 5.1 | real phone | Chat (an earlier build of 0.1.0) | 2026-11 |
 | Google Pixel 6 | 17 | real phone | Direct connections: chat with Google Gemini and an OpenAI-compatible service, AI-made chat titles, screen insets, the settings screen | 2026-12 |
 | Emulator | 2.3.7 | emulator | Through the relay, with a local test server instead of a real AI provider: both languages and themes, error messages, "Copy error report", the "Untested" mark | 2026-11 |
+| Emulator | 4.4.2 | emulator | With a local test server instead of a real AI provider: retries, interrupted replies and "Continue", the "Physical keyboard" setting | 2026-12 |
 
 Android 3.x has not been checked at all.
 
@@ -153,10 +186,9 @@ The relay's tests: `python companion-proxy/test_proxy.py`.
 Tap "Copy error report" under a failed reply (or in Settings → About), then open an issue at
 <https://github.com/drawerdev/hauntchat/issues> and paste it.
 The report contains only the app version, Android version, device model, provider, model name,
-connection mode (direct or relay), HTTP status and the error text. **It never contains API keys,
+connection mode (direct or relay), HTTP status, how far the request got, the error type, the seconds it
+took and the error text. **It never contains API keys,
 relay tokens, the endpoint URL's path or your conversations.**
-
-The issues page opens once the repository is public; until then it returns 404.
 
 ### License
 
@@ -199,6 +231,21 @@ Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
 
 Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、端末へ送ってください。
 
+### BlackBerry 10
+
+BlackBerry をまだ持っていますか？ 同じ APK が BlackBerry 10 でも動きます。物理キーボードで会話でき、
+PC の中継なしで Google Gemini に直接つながります。ほかの多くの会社には中継が要ります（「設計の対象」の表を見てください）。
+
+1. APK を端末へ送り、ファイルマネージャーから開きます。ほかの場所から入れるアプリの許可を求められたら、許可します。
+2. HauntChat の「設定」を開き、API キーを入れて、モデルを選びます。
+3. 画面に触らずに打って送るには、「設定」の「物理キーボード」を**オン**にします（BlackBerry Classic では「自動」だとキーボードを見つけられません）。
+   Enter で改行、空の最後の行でもう 1 回押すと送信です。
+
+確かめたのは 1 台だけです: BlackBerry Classic（SQC100-1）、BlackBerry 10.3.3。root 化して CA 証明書を足してあります。
+ほかの機種と、root 化していない端末では確かめていません。音声入力は使えず、日本語の読み上げもできません。
+API キーは端末の中で難読化されるだけです（「API キーの扱いについての注意」を見てください）。
+お使いの端末で動いたか、ぜひ知らせてください。
+
 ### 設計の対象
 
 | | |
@@ -206,14 +253,20 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 | minSdk | 9（Android 2.3） |
 | targetSdk | 36（Android 16） |
 
-古い Android は、今の AI の API が求める暗号化通信（TLS 1.2 以降）をうまく扱えません。
-そこで、同じ LAN の PC で中継（`companion-proxy/`、Python 3 の標準ライブラリだけ）を動かし、端末はそれを経由してつなぎます。
+Android 5.0 以降は直接つなぎます。Android 4.4 以前は古い暗号化通信しか使えず、多くの AI の会社に断られます。
+そこで、同じ LAN の PC で中継（`companion-proxy/`、Python 3 の標準ライブラリだけ）を動かし、それを経由してつなげます。
+2026 年 12 月に作者が確かめた結果です。
 
-| Android の版 | 中継 |
-|---|---|
-| 2.3〜4.0（API 9〜15） | **必須** |
-| 4.1〜4.4（API 16〜20） | 中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます） |
-| 5.0 以降（API 21〜） | 不要（直接つなぎます） |
+| Android の版 | Google Gemini | OpenRouter・OpenAI・Anthropic Claude |
+|---|---|---|
+| 2.3〜4.0（API 9〜15） | 直接、または中継 | **中継が必須** |
+| 4.1〜4.4（API 16〜20） | 直接、または中継 | **中継が必須** |
+| 5.0 以降（API 21〜） | 直接 | 直接 |
+
+- 断られることは、2.3.7 と 4.4.2 のエミュレーターで確かめました。DeepSeek と Ollama のクラウドにも、どちらも断られました。
+- OpenAI 互換のサービスは、会社によって違います。さくらの AI（api.ai.sakura.ad.jp）は、4.4.2 のエミュレーターからの接続は受け付け、2.3.7 からは断りました。会話は試していません。
+- Android 4.4 以前の「自動」は、中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます）。
+- **Android 2.3〜4.0 の直接の接続は TLS 1.0 で、今の基準では弱い暗号化です。** API キーもこの通信で送られます。接続先の証明書は確かめています。Google が受け付けをやめれば使えなくなります。中継のほうが安全です。
 
 中継の始め方は [companion-proxy/README.md](companion-proxy/README.md) を見てください。
 
@@ -250,11 +303,13 @@ Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、
 
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
-| Sony Ericsson Xperia arc（SO-01C） | 2.3.4 | 実機 | 一通り（PC の中継を通して） | 2026-12 |
-| Sony Xperia acro HD（SO-03D） | 4.0.4 | 実機 | PC の中継を通した会話（Google Gemini）、中継の代理認証、キーボードが出たときの画面 | 2026-12 |
+| Sony Ericsson Xperia arc（SO-01C） | 2.3.4 | 実機 | 一通り（PC の中継を通して）、直接の接続での Google Gemini との会話 | 2026-12 |
+| Sony Xperia acro HD（SO-03D） | 4.0.4 | 実機 | Google Gemini での会話（PC の中継を通した接続と、直接の接続）、中継の代理認証、キーボードが出たときの画面 | 2026-12 |
+| BlackBerry Classic（SQC100-1） | BlackBerry 10.3.3（Android 4.3 のランタイム） | 実機（root 化） | 直接の接続: Google Gemini での会話、モデルの一覧、物理キーボードでの入力と送信 | 2026-12 |
 | Vodafone VFD 200 | 5.1 | 実機 | 会話（0.1.0 の前のビルド） | 2026-11 |
 | Google Pixel 6 | 17 | 実機 | 直接の接続: Google Gemini と OpenAI 互換のサービスでの会話、AI で会話の題を作る、画面の収まり、設定の画面 | 2026-12 |
 | エミュレーター | 2.3.7 | エミュレーター | 中継を通し、本物の AI の会社の代わりに手元の試験用のサーバーで: 日本語と英語・暗い表示と明るい表示、エラーの知らせ、「エラー報告をコピー」、「未確認」の印 | 2026-11 |
+| エミュレーター | 4.4.2 | エミュレーター | 本物の AI の会社の代わりに手元の試験用のサーバーで: 送り直し、途中で止まった返事と「続きから」、「物理キーボード」の設定 | 2026-12 |
 
 Android 3.x は、まったく確かめていません。
 
@@ -288,9 +343,7 @@ APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
 
 失敗した返事の下（か、設定 → 情報）の「エラー報告をコピー」を押してから、
 <https://github.com/drawerdev/hauntchat/issues> に新しい issue を作って貼り付けてください。
-コピーされるのは、アプリの版、Android の版、機種、会社、モデル名、接続のしかた（直接か中継か）、HTTP の状態コード、エラーの文面だけです。**API キー、中継のトークン、接続先 URL のパス、会話の内容は入りません。**
-
-issues のページは、リポジトリを公開するまで 404 になります。
+コピーされるのは、アプリの版、Android の版、機種、会社、モデル名、接続のしかた（直接か中継か）、HTTP の状態コード、どの段階で失敗したか、エラーの種類、かかった秒数、エラーの文面だけです。**API キー、中継のトークン、接続先 URL のパス、会話の内容は入りません。**
 
 ### ライセンス
 

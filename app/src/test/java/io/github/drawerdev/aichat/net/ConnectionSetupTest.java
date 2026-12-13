@@ -155,13 +155,54 @@ public class ConnectionSetupTest {
             // API 21+ is always direct
             assertFalse(LlmDispatcher.autoUsesProxy(21, urls[i]));
             assertFalse(LlmDispatcher.autoUsesProxy(36, urls[i]));
-            // API 16-20: proxy only if a URL is set
-            assertEquals(hasUrl[i], LlmDispatcher.autoUsesProxy(16, urls[i]));
-            assertEquals(hasUrl[i], LlmDispatcher.autoUsesProxy(18, urls[i]));
-            assertEquals(hasUrl[i], LlmDispatcher.autoUsesProxy(20, urls[i]));
-            // API 15 and below: always proxy
-            assertTrue(LlmDispatcher.autoUsesProxy(9, urls[i]));
-            assertTrue(LlmDispatcher.autoUsesProxy(15, urls[i]));
+            // API 20 and below: proxy only if a URL is set
+            for (int sdk : new int[] {9, 10, 15, 16, 18, 20}) {
+                assertEquals(hasUrl[i], LlmDispatcher.autoUsesProxy(sdk, urls[i]));
+            }
+        }
+    }
+
+    @Test
+    public void handshakeRefusedDetection() {
+        java.io.IOException a = new javax.net.ssl.SSLHandshakeException(
+                "javax.net.ssl.SSLProtocolException: SSL handshake aborted: ssl=0x1: Failure in SSL library");
+        assertTrue(ProxyMessages.isHandshakeRefused(a));
+        assertTrue(ProxyMessages.isHandshakeRefused(new javax.net.ssl.SSLProtocolException(
+                "SSL handshake aborted: ssl=0x1: Failure in SSL library, usually a protocol error")));
+        assertTrue(ProxyMessages.isHandshakeRefused(new javax.net.ssl.SSLException(
+                "SSL handshake terminated: ssl=0x1: Failure in SSL library; SSL_ERROR_ZERO_RETURN occurred")));
+        assertFalse(ProxyMessages.isHandshakeRefused(new javax.net.ssl.SSLException(
+                "Read error: ssl=0x1: I/O error during system call, Connection reset by peer")));
+        javax.net.ssl.SSLHandshakeException c = new javax.net.ssl.SSLHandshakeException("bad");
+        c.initCause(new CertificateException("expired"));
+        assertFalse(ProxyMessages.isHandshakeRefused(c));
+        javax.net.ssl.SSLHandshakeException d = new javax.net.ssl.SSLHandshakeException("bad");
+        d.initCause(new java.security.cert.CertPathValidatorException("no anchor"));
+        assertFalse(ProxyMessages.isHandshakeRefused(d));
+        assertFalse(ProxyMessages.isHandshakeRefused(
+                new javax.net.ssl.SSLPeerUnverifiedException("Hostname mismatch")));
+        assertFalse(ProxyMessages.isHandshakeRefused(
+                new java.net.SocketTimeoutException("SSL handshake timed out")));
+        assertFalse(ProxyMessages.isHandshakeRefused(new java.net.ConnectException("refused")));
+        assertFalse(ProxyMessages.isHandshakeRefused(null));
+    }
+
+    @Test
+    public void relayNeededHintOnlyOnOldApiAndHandshake() {
+        try {
+            io.github.drawerdev.aichat.util.I18n.setLanguageMode(
+                    io.github.drawerdev.aichat.util.I18n.LANG_EN);
+            Throwable e = new javax.net.ssl.SSLHandshakeException("SSL handshake aborted");
+            String hint = ProxyMessages.relayNeededHint();
+            assertEquals(hint + "\nmsg", ProxyMessages.withRelayNeededHint("msg", e, 10));
+            assertEquals(hint + "\nmsg", ProxyMessages.withRelayNeededHint("msg", e, 19));
+            assertEquals("msg", ProxyMessages.withRelayNeededHint("msg", e, 21));
+            assertEquals(hint, ProxyMessages.withRelayNeededHint(null, e, 10));
+            assertEquals("msg", ProxyMessages.withRelayNeededHint(
+                    "msg", new java.net.ConnectException("x"), 10));
+        } finally {
+            io.github.drawerdev.aichat.util.I18n.setLanguageMode(
+                    io.github.drawerdev.aichat.util.I18n.LANG_AUTO);
         }
     }
 }

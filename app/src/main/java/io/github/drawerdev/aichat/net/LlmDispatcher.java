@@ -366,6 +366,12 @@ public final class LlmDispatcher {
                     String base = ioEx.getMessage() != null ? ioEx.getMessage() : ioEx.getClass().getSimpleName();
                     throw new IOException(ProxyMessages.withUnreachableHint(base, ioEx), ioEx);
                 }
+                if (!routing.useProxy && Build.VERSION.SDK_INT < 21
+                        && ProxyMessages.isHandshakeRefused(ioEx)) {
+                    String base = ioEx.getMessage() != null ? ioEx.getMessage() : ioEx.getClass().getSimpleName();
+                    throw new IOException(ProxyMessages.withRelayNeededHint(
+                            base, ioEx, Build.VERSION.SDK_INT), ioEx);
+                }
                 throw ioEx;
             }
         }
@@ -630,17 +636,15 @@ public final class LlmDispatcher {
     }
 
     /**
-     * ProxyMode.AUTO: API 21+ direct; API 16-20 via proxy only if a proxy URL is set
-     * (otherwise direct with forced TLS 1.2); API 15 and below always via proxy.
+     * ProxyMode.AUTO: API 21+ always direct. API 20 and below: via proxy if a proxy URL is set,
+     * otherwise direct. API 16-19 force TLS 1.2; API 15 and below use the device's TLS 1.0,
+     * which few providers still accept.
      */
     static boolean autoUsesProxy(int sdkInt, String proxyUrl) {
         if (sdkInt >= 21) {
             return false;
         }
-        if (sdkInt >= 16) {
-            return !isBlank(proxyUrl);
-        }
-        return true;
+        return !isBlank(proxyUrl);
     }
 
     private static Map<String, String> buildRoutedHeaders(ProviderAdapter adapter,
@@ -821,7 +825,11 @@ public final class LlmDispatcher {
                         buildErrorMessage(statusCode, errorBody, e, stage, elapsedSec), e);
             }
         }
-        return buildErrorMessage(statusCode, errorBody, e, stage, elapsedSec);
+        String plain = buildErrorMessage(statusCode, errorBody, e, stage, elapsedSec);
+        if (!viaProxy && statusCode <= 0 && stage == RawHttpClient.STAGE_CONNECTING) {
+            return ProxyMessages.withRelayNeededHint(plain, e, Build.VERSION.SDK_INT);
+        }
+        return plain;
     }
 
     private static String buildErrorMessage(int statusCode, String errorBody, Exception e,

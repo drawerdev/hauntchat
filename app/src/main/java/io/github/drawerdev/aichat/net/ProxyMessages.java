@@ -14,7 +14,8 @@ import java.util.Locale;
 
 /**
  * Short, readable texts about companion-proxy: the /health result, the hint shown when the
- * proxy cannot be reached, and the proxy's "no API key on the PC" error.
+ * proxy cannot be reached, the hint shown when the AI service refuses a direct TLS handshake
+ * on an old Android, and the proxy's "no API key on the PC" error.
  * Pure Java (plus org.json) so it can be unit tested.
  */
 public final class ProxyMessages {
@@ -100,6 +101,59 @@ public final class ProxyMessages {
             return unreachableHint();
         }
         return message + "\n" + unreachableHint();
+    }
+
+    /**
+     * True when the TLS handshake itself was refused (the server or this old TLS stack gave up),
+     * as opposed to certificate or host name problems, or a handshake that only timed out.
+     */
+    static boolean isHandshakeRefused(Throwable e) {
+        if (e == null) {
+            return false;
+        }
+        boolean handshake = false;
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.security.GeneralSecurityException
+                    || t instanceof javax.net.ssl.SSLPeerUnverifiedException
+                    || t instanceof SocketTimeoutException) {
+                return false;
+            }
+            if (t instanceof javax.net.ssl.SSLHandshakeException) {
+                handshake = true;
+            }
+            String msg = t.getMessage();
+            if (msg != null && msg.toLowerCase(Locale.US).contains("handshake")) {
+                handshake = true;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return handshake;
+    }
+
+    public static String relayNeededHint() {
+        return I18n.tr(
+                "This AI service did not accept a direct connection from this version of Android. "
+                        + "Run companion-proxy on a PC, enter its address in Settings as the Proxy URL, "
+                        + "and set Connection Mode to \"Auto\".",
+                "この会社は、この版の Android からの直接の接続を受け付けませんでした。"
+                        + "PC で companion-proxy（中継）を動かし、設定の「プロキシ URL」にそのアドレスを入れて、"
+                        + "「接続モード」を「自動」にしてください。");
+    }
+
+    /**
+     * Puts {@link #relayNeededHint()} before {@code message} on API below 21 when the handshake
+     * was refused. It comes first because the model screen shows only the first few lines.
+     */
+    static String withRelayNeededHint(String message, Throwable e, int sdkInt) {
+        if (sdkInt >= 21 || !isHandshakeRefused(e)) {
+            return message;
+        }
+        if (message == null || message.length() == 0) {
+            return relayNeededHint();
+        }
+        return relayNeededHint() + "\n" + message;
     }
 
     /**
