@@ -15,6 +15,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PushbackInputStream;
 import java.lang.reflect.Method;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
@@ -462,13 +464,58 @@ public final class RawHttpClient {
         return new String(raw, offset, len - offset, "UTF-8");
     }
 
+    // Old Linux resends SYN after about 3 s, so a shorter wait is enough to move on.
+    private static final int FIRST_ADDRESS_CONNECT_TIMEOUT_MS = 5000;
+
+    /** Returns at most two addresses: the first, and the first of the other IP family. */
+    static InetAddress[] pickAddresses(InetAddress[] all) {
+        if (all.length <= 1) {
+            return all;
+        }
+        InetAddress first = all[0];
+        InetAddress second = null;
+        for (int i = 1; i < all.length; i++) {
+            if (first instanceof Inet4Address != all[i] instanceof Inet4Address) {
+                second = all[i];
+                break;
+            }
+        }
+        if (second == null) {
+            second = all[1];
+        }
+        return new InetAddress[]{first, second};
+    }
+
+    static Socket connectAny(InetAddress[] addresses, int port, int connectTimeoutMs) throws IOException {
+        IOException last = null;
+        for (int i = 0; i < addresses.length; i++) {
+            boolean isLast = i == addresses.length - 1;
+            int timeout = isLast
+                    ? connectTimeoutMs
+                    : Math.min(connectTimeoutMs, FIRST_ADDRESS_CONNECT_TIMEOUT_MS);
+            Socket socket = new Socket();
+            try {
+                socket.connect(new InetSocketAddress(addresses[i], port), timeout);
+                return socket;
+            } catch (IOException e) {
+                closeQuietly(socket);
+                last = e;
+            }
+        }
+        if (last == null) {
+            last = new IOException("No address to connect to");
+        }
+        throw last;
+    }
+
     private Socket openConnectedSocket(ParsedUrl parsed,
                                        int connectTimeoutMs,
                                        int readTimeoutMs) throws IOException {
-        Socket rawSocket = new Socket();
+        Socket rawSocket = null;
         boolean success = false;
         try {
-            rawSocket.connect(new InetSocketAddress(parsed.connectHost, parsed.port), connectTimeoutMs);
+            InetAddress[] candidates = pickAddresses(InetAddress.getAllByName(parsed.connectHost));
+            rawSocket = connectAny(candidates, parsed.port, connectTimeoutMs);
             rawSocket.setSoTimeout(readTimeoutMs);
 
             if (!parsed.isHttps) {

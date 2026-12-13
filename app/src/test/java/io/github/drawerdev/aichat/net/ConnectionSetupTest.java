@@ -205,4 +205,61 @@ public class ConnectionSetupTest {
                     io.github.drawerdev.aichat.util.I18n.LANG_AUTO);
         }
     }
+
+    private static java.net.InetAddress v4(int last) throws java.io.IOException {
+        return java.net.InetAddress.getByAddress(new byte[]{(byte) 192, 0, 2, (byte) last});
+    }
+
+    private static java.net.InetAddress v6(int last) throws java.io.IOException {
+        byte[] b = new byte[16];
+        b[0] = 0x20; b[1] = 0x01; b[2] = 0x0d; b[3] = (byte) 0xb8;
+        b[15] = (byte) last;
+        return java.net.InetAddress.getByAddress(b);
+    }
+
+    @Test
+    public void pickAddresses_mixedOrders() throws Exception {
+        java.net.InetAddress a6 = v6(1), b6 = v6(2), a4 = v4(1), b4 = v4(2);
+        assertArrayEquals(new java.net.InetAddress[]{a6, a4},
+                RawHttpClient.pickAddresses(new java.net.InetAddress[]{a6, b6, a4, b4}));
+        assertArrayEquals(new java.net.InetAddress[]{a4, a6},
+                RawHttpClient.pickAddresses(new java.net.InetAddress[]{a4, b4, a6}));
+        assertArrayEquals(new java.net.InetAddress[]{a4, b4},
+                RawHttpClient.pickAddresses(new java.net.InetAddress[]{a4, b4}));
+        assertArrayEquals(new java.net.InetAddress[]{a4},
+                RawHttpClient.pickAddresses(new java.net.InetAddress[]{a4}));
+    }
+
+    @Test
+    public void connectAny_fallsBackToSecondAddress() throws Exception {
+        java.net.ServerSocket server = new java.net.ServerSocket();
+        java.net.Socket s = null;
+        try {
+            server.bind(new java.net.InetSocketAddress(
+                    java.net.InetAddress.getByName("127.0.0.1"), 0));
+            s = RawHttpClient.connectAny(new java.net.InetAddress[]{
+                    java.net.InetAddress.getByName("127.0.0.2"),
+                    java.net.InetAddress.getByName("127.0.0.1")}, server.getLocalPort(), 2000);
+            assertEquals("127.0.0.1", s.getInetAddress().getHostAddress());
+        } finally {
+            if (s != null) s.close();
+            server.close();
+        }
+    }
+
+    @Test
+    public void connectAny_allFailThrowsIOException() throws Exception {
+        java.net.ServerSocket server = new java.net.ServerSocket();
+        server.bind(new java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"), 0));
+        int port = server.getLocalPort();
+        server.close();
+        try {
+            RawHttpClient.connectAny(new java.net.InetAddress[]{
+                    java.net.InetAddress.getByName("127.0.0.2"),
+                    java.net.InetAddress.getByName("127.0.0.1")}, port, 2000).close();
+            fail("expected IOException");
+        } catch (java.io.IOException expected) {
+            // ok
+        }
+    }
 }
