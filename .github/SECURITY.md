@@ -21,7 +21,7 @@ Only the latest release gets fixes.
 
 ## Known limits
 
-On Android 5.1 and older, API keys are only obfuscated. The link between the phone and the relay is plain HTTP. See "API keys: please read" in the [README](../README.md).
+On Android 5.1 and older, API keys are only obfuscated. The link between the phone and the relay is plain HTTP. See "API keys: please read" in the [README](https://github.com/drawerdev/hauntchat#api-keys-please-read).
 
 ---
 
@@ -48,4 +48,4 @@ GitHub のアカウントが無い方は、<https://drawerdev.github.io/r/> の�
 
 ## 分かっている制限
 
-Android 5.1 以前では、API キーは難読化だけです。端末と中継の間は暗号化されない HTTP です。[README](../README.md) の「API キーの扱いについての注意」を見てください。
+Android 5.1 以前では、API キーは難読化だけです。端末と中継の間は暗号化されない HTTP です。[README](https://github.com/drawerdev/hauntchat#api-キーの扱いについての注意) の「API キーの扱いについての注意」を見てください。
