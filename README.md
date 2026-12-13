@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3+ / BlackBerry 10 · 0.3 MB · GPL-3.0-or-later</strong>
+  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3–17 / BlackBerry 10 · 0.3 MB · GPL-3.0-or-later</strong>
 </p>
 
 <p align="center">
@@ -33,25 +33,24 @@
 </p>
 
 <p align="center">
-  Also runs on <strong>BlackBerry 10</strong>: tested on a BlackBerry Classic. <a href="#blackberry-10">How to use it</a><br>
-  <strong>BlackBerry 10</strong> でも動きます（BlackBerry Classic で確認）。<a href="#blackberry-10-1">使い方</a>
+  Still have a BlackBerry? It runs on <strong>BlackBerry 10</strong> too. <a href="#blackberry-10">How to use it</a><br>
+  <strong>BlackBerry 10</strong> でも動きます。<a href="#blackberry-10-1">使い方</a>
 </p>
 
 ---
 
 ## English
 
-HauntChat brings old Android phones back as AI chat clients. One APK runs on Android 2.3 (API 9)
-through Android 17. It is written in plain Java with the standard Android View toolkit
-and no external libraries, so it also runs on phones with a 24–32 MB heap.
+**Chat with AI on Android 2.3 to 17, with one APK.**
 
+- Chat with Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service
+  (you set the URL), or Ollama on your LAN. Bring your own API key.
+- Replies appear as they are written. You can send images (to models that support them) and text files.
+- Small enough for old phones: 0.3 MB, plain Java, no external libraries. It runs even with a 24–32 MB heap.
 - No ads, no tracking. The app only connects to the AI provider you choose, and to your own relay
-  on the home LAN if you use one.
-- Text chat with Google Gemini, OpenRouter, OpenAI-compatible endpoints (you set the URL), OpenAI,
-  Anthropic Claude and Ollama on your LAN.
-- These are outside services. You bring your own API key, and paid providers bill you directly.
-- Export and import of chat history (JSON, Markdown). API keys are never exported.
-- English and Japanese.
+  if you use one.
+- Passcode lock, dark and light themes, export and import of chat history (API keys are never exported).
+  English and Japanese.
 
 ### Download
 
@@ -59,13 +58,31 @@ Get it from <https://drawerdev.github.io/> or this repository's Releases.
 Each release lists the APK's SHA-256 and the signing certificate's SHA-256 fingerprint.
 Copies from anywhere else may be fake.
 
-On Android 2.x–4.x, download the APK on a PC or another phone, then copy it to the device.
+### Get started
+
+1. Get an API key from the AI service you want to use. Paid services bill you directly.
+2. Install the APK. On Android 2.x–4.x, download it on a PC or another phone, then copy it to the device.
+3. In Settings, choose the service, enter the key and pick a model.
+
+With Google Gemini, that is all you need, even on Android 2.3.
+
+### How it connects
+
+| Android | Google Gemini | OpenRouter, OpenAI, Anthropic Claude |
+|---|---|---|
+| 5.0–17 | Direct | Direct |
+| 2.3–4.4 | **Direct** | Through a relay on your PC |
+
+Most AI services refuse the older encryption in Android 4.4 and older. The relay solves that: it is a
+small program, included here, that you run on a PC in the same LAN. It needs only Python 3.
+[How to start the relay](companion-proxy/README.md)
+
+Before you use a direct connection on Android 2.3–4.0, read [the notes on API keys](#api-keys-please-read).
 
 ### BlackBerry 10
 
-Still have a BlackBerry? The same APK runs on BlackBerry 10. You can chat with the physical keyboard,
-and the phone connects to Google Gemini directly, with no PC relay. Most other services need the
-relay (see the table under "Designed for").
+The same APK runs on BlackBerry 10. You can chat with the physical keyboard, and the phone connects
+to Google Gemini directly. Other services connect as on Android 2.3–4.4 (see "How it connects").
 
 1. Copy the APK to the phone, open it from the file manager, and allow apps from other sources if asked.
 2. In HauntChat, open Settings, enter your API key and pick a model.
@@ -84,27 +101,6 @@ phone (see "API keys: please read"). Please tell us how it runs on yours.
 |---|---|
 | minSdk | 9 (Android 2.3) |
 | targetSdk | 36 (Android 16) |
-
-Android 5.0 and later connects directly. Android 4.4 and older only has older encryption, and most
-AI services refuse it. Those phones can go through the companion relay (`companion-proxy/`, Python 3
-standard library only) running on a PC in the same LAN. What the author found in December 2026:
-
-| Android | Google Gemini | OpenRouter, OpenAI, Anthropic Claude |
-|---|---|---|
-| 2.3–4.0 (API 9–15) | Direct, or through the relay | **Relay required** |
-| 4.1–4.4 (API 16–20) | Direct, or through the relay | **Relay required** |
-| 5.0 and later (API 21+) | Direct | Direct |
-
-- The refusals were checked on 2.3.7 and 4.4.2 emulators. DeepSeek and Ollama's cloud refused both too.
-- OpenAI-compatible services differ. Sakura's AI service (api.ai.sakura.ad.jp) accepted the connection
-  from the 4.4.2 emulator, but not from 2.3.7; a chat has not been tried.
-- On Android 4.4 and older, "Auto" uses the relay if you set its URL, and connects directly if not.
-  You can change this in Settings.
-- **On Android 2.3–4.0 the direct connection uses TLS 1.0, which is weak by today's standards**, and
-  your API key travels over it. The app still checks the server's certificate. Google may stop
-  accepting it at any time. The relay is the safer choice.
-
-See [companion-proxy/README.md](companion-proxy/README.md) to start the relay.
 
 ### Permissions
 
@@ -137,6 +133,19 @@ report it (see "Report a problem").
   out of the phone. See the delegated-auth section (in Japanese) of [companion-proxy/README.md](companion-proxy/README.md).
 - **The phone-to-relay link is plain HTTP.** Use it only inside your home LAN and never expose the
   relay to the internet.
+- **On Android 2.3–4.0, the direct connection uses TLS 1.0, which is weak by today's standards**, and
+  your API key travels over it. The app still checks the server's certificate. Google may stop
+  accepting it at any time. The relay is the safer choice.
+
+### Connection details
+
+What the author found in December 2026, on Android 4.4 and older:
+
+- "Auto" uses the relay if you set its URL, and connects directly if not. You can change this in Settings.
+- OpenRouter, OpenAI, Anthropic Claude, DeepSeek and Ollama's cloud refused a direct connection from both
+  the 2.3.7 and 4.4.2 emulators.
+- OpenAI-compatible services differ. Sakura's AI service (api.ai.sakura.ad.jp) accepted the connection
+  from the 4.4.2 emulator, but not from 2.3.7; a chat has not been tried.
 
 ### Tested by the author
 
@@ -213,15 +222,13 @@ If you like the app, you can support drawerdev on OFUSE or GitHub Sponsors. The 
 
 ## 日本語
 
-古い Android 端末を、AI チャットの道具としてもう一度使えるようにするアプリです。
-Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
-外部のライブラリを使わず、Java と Android の標準の部品だけで書いているので、ヒープ 24〜32MB の端末でも動きます。
+**Android 2.3 から 17 まで、1 本の APK で AI とチャットできます。**
 
-- 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば家の LAN の中の中継だけです。
-- Google Gemini・OpenRouter・OpenAI 互換の API（接続先を自分で指定）・OpenAI・Anthropic Claude・Ollama（家の LAN の中）と、文字で会話できます。
-- どれも外のサービスです。API キーは自分で用意します。有料の会社の料金は、その会社から直接請求されます。
-- 会話の履歴の書き出しと読み込み（JSON・Markdown）。API キーは書き出しません。
-- 英語と日本語。
+- Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。API キーは自分で用意します。
+- 返事は、書かれるそばから表示されます。画像（対応するモデルだけ）とテキストファイルも送れます。
+- 古い端末に収まる小ささ: 0.3MB、Java だけ、外部のライブラリなし。ヒープ 24〜32MB の端末でも動きます。
+- 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば自分の中継だけです。
+- パスコードロック、暗い表示と明るい表示、会話の履歴の書き出しと読み込み（API キーは書き出しません）。英語と日本語。
 
 ### 入手
 
@@ -229,12 +236,31 @@ Android 2.3（API 9）から Android 17 まで、1 本の APK で動きます。
 各リリースに、APK の SHA-256 と、署名の証明書の指紋（SHA-256）を載せています。
 ほかの場所から入れたものは、偽物の可能性があります。
 
-Android 2.x〜4.x では、PC や別のスマホで APK を保存してから、端末へ送ってください。
+### 始め方
+
+1. 使いたい AI の会社で、API キーを用意します。有料の会社の料金は、その会社から直接請求されます。
+2. APK を入れます。Android 2.x〜4.x では、PC や別のスマホで保存してから、端末へ送ってください。
+3. 「設定」で会社を選び、キーを入れて、モデルを選びます。
+
+Google Gemini なら、Android 2.3 でもこれだけで使えます。
+
+### つなぎ方
+
+| Android | Google Gemini | OpenRouter・OpenAI・Anthropic Claude |
+|---|---|---|
+| 5.0〜17 | そのまま | そのまま |
+| 2.3〜4.4 | **そのまま** | PC の中継を使う |
+
+Android 4.4 以前の古い暗号化通信は、多くの AI の会社に断られます。それを助けるのが中継です。
+同じ LAN の PC で動かす小さなプログラムで、ここに同梱しています。要るのは Python 3 だけです。
+[中継の始め方](companion-proxy/README.md)
+
+Android 2.3〜4.0 で中継なしで使う前に、[API キーの扱いについての注意](#api-キーの扱いについての注意)を読んでください。
 
 ### BlackBerry 10
 
-BlackBerry をまだ持っていますか？ 同じ APK が BlackBerry 10 でも動きます。物理キーボードで会話でき、
-PC の中継なしで Google Gemini に直接つながります。ほかの多くの会社には中継が要ります（「設計の対象」の表を見てください）。
+同じ APK が BlackBerry 10 でも動きます。物理キーボードで会話でき、Google Gemini にそのままつながります。
+ほかの会社へのつなぎ方は、Android 2.3〜4.4 と同じです（「つなぎ方」を見てください）。
 
 1. APK を端末へ送り、ファイルマネージャーから開きます。ほかの場所から入れるアプリの許可を求められたら、許可します。
 2. HauntChat の「設定」を開き、API キーを入れて、モデルを選びます。
@@ -252,23 +278,6 @@ API キーは端末の中で難読化されるだけです（「API キーの扱
 |---|---|
 | minSdk | 9（Android 2.3） |
 | targetSdk | 36（Android 16） |
-
-Android 5.0 以降は直接つなぎます。Android 4.4 以前は古い暗号化通信しか使えず、多くの AI の会社に断られます。
-そこで、同じ LAN の PC で中継（`companion-proxy/`、Python 3 の標準ライブラリだけ）を動かし、それを経由してつなげます。
-2026 年 12 月に作者が確かめた結果です。
-
-| Android の版 | Google Gemini | OpenRouter・OpenAI・Anthropic Claude |
-|---|---|---|
-| 2.3〜4.0（API 9〜15） | 直接、または中継 | **中継が必須** |
-| 4.1〜4.4（API 16〜20） | 直接、または中継 | **中継が必須** |
-| 5.0 以降（API 21〜） | 直接 | 直接 |
-
-- 断られることは、2.3.7 と 4.4.2 のエミュレーターで確かめました。DeepSeek と Ollama のクラウドにも、どちらも断られました。
-- OpenAI 互換のサービスは、会社によって違います。さくらの AI（api.ai.sakura.ad.jp）は、4.4.2 のエミュレーターからの接続は受け付け、2.3.7 からは断りました。会話は試していません。
-- Android 4.4 以前の「自動」は、中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます）。
-- **Android 2.3〜4.0 の直接の接続は TLS 1.0 で、今の基準では弱い暗号化です。** API キーもこの通信で送られます。接続先の証明書は確かめています。Google が受け付けをやめれば使えなくなります。中継のほうが安全です。
-
-中継の始め方は [companion-proxy/README.md](companion-proxy/README.md) を見てください。
 
 ### 権限
 
@@ -298,6 +307,15 @@ Android 5.0 以降は直接つなぎます。Android 4.4 以前は古い暗号�
 - そのため、どの端末でも**使用額の上限を付けた、このアプリ専用のキー**を使ってください。
 - 古い端末では、**キーを PC 側の中継に置く「代理認証モード」**をお勧めします。こうすると端末にはキーを入れずに済みます。設定は [companion-proxy/README.md](companion-proxy/README.md) の「代理認証モードの設定」にあります。
 - **中継と端末の間は暗号化されない HTTP です。** 家の LAN の中だけで使い、中継をインターネットに公開しないでください。
+- **Android 2.3〜4.0 の直接の接続は TLS 1.0 で、今の基準では弱い暗号化です。** API キーもこの通信で送られます。接続先の証明書は確かめています。Google が受け付けをやめれば使えなくなります。中継のほうが安全です。
+
+### 接続の詳細
+
+Android 4.4 以前について、2026 年 12 月に作者が確かめた結果です。
+
+- 「自動」は、中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます）。
+- OpenRouter・OpenAI・Anthropic Claude・DeepSeek・Ollama のクラウドには、2.3.7 と 4.4.2 のエミュレーターのどちらからも、直接の接続を断られました。
+- OpenAI 互換のサービスは、会社によって違います。さくらの AI（api.ai.sakura.ad.jp）は、4.4.2 のエミュレーターからの接続は受け付け、2.3.7 からは断りました。会話は試していません。
 
 ### 作者が確かめた範囲
 
