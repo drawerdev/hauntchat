@@ -97,6 +97,8 @@ phone (see "API keys: please read"). Please tell us how it runs on yours.
 
 ### Designed for
 
+Runs on Android 2.3, 3.x, 4.0, 4.1, 4.2, 4.3, 4.4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 and 17 (Gingerbread, Honeycomb, Ice Cream Sandwich, Jelly Bean, KitKat, Lollipop and later). One APK.
+
 | | |
 |---|---|
 | minSdk | 9 (Android 2.3) |
@@ -275,6 +277,8 @@ API キーは端末の中で難読化されるだけです（「API キーの扱
 お使いの端末で動いたか、ぜひ知らせてください。
 
 ### 設計の対象
+
+Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8、9、10、11、12、13、14、15、16、17 で使えるように作っています（APK は 1 本）。
 
 | | |
 |---|---|
