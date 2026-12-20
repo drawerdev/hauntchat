@@ -32,16 +32,18 @@
   <sub>Screenshots: Sony Xperia acro HD (SO-03D), Android 4.0.4. The chat is a sample made for the screenshots.</sub>
 </p>
 
-<p align="center">
-  Still have a BlackBerry? It runs on <strong>BlackBerry 10</strong> too. <a href="#blackberry-10">How to use it</a><br>
-  <strong>BlackBerry 10</strong> でも動きます。<a href="#blackberry-10-1">使い方</a>
-</p>
-
 ---
 
 ## English
 
 **Chat with AI on Android 2.3 to 17, with one APK.**
+
+HauntChat is a free, open-source AI chat app for old Android phones, including versions that
+official AI apps no longer install on. One 0.3 MB APK runs on every Android version from 2.3
+(Gingerbread) to 17, and also on BlackBerry 10. You connect it to Google Gemini, OpenRouter, OpenAI,
+Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN, with your own API key.
+Google Gemini connects straight from the phone on every version, with no PC.
+(Version 0.1.2, checked on real phones in December 2026.)
 
 - Chat with Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service
   (you set the URL), or Ollama on your LAN. Bring your own API key.
@@ -51,6 +53,57 @@
   if you use one.
 - Passcode lock, dark and light themes, export and import of chat history (API keys are never exported).
   English and Japanese.
+
+### Common questions
+
+#### Can I use AI chat on Android 4.4 KitKat, 4.0 or 2.3?
+
+Yes. HauntChat is made for these versions. Google Gemini connects directly from the phone.
+OpenAI, Anthropic Claude and OpenRouter refuse connections from Android 4.4 and older, so on those
+versions they go through a small relay that you run on a PC at home ([How it connects](#how-it-connects)).
+
+#### The official Gemini app does not install on my phone. Can I still use Gemini?
+
+Yes. HauntChat connects to the Gemini API with your own API key from Google AI Studio, so it needs
+neither the Gemini app nor Google Play.
+
+#### Can I use ChatGPT or Claude on an old phone?
+
+Not the ChatGPT or Claude apps, but the same companies' models: OpenAI's GPT models and Anthropic's
+Claude, with your own API key from OpenAI or Anthropic. API use is billed by that company, separately
+from a ChatGPT or Claude subscription. On Android 5.0 and later the app connects directly; on 4.4 and older
+it needs the relay. The author has not tried OpenAI and Claude with the app yet
+([the "Untested" mark](#providers-and-the-untested-mark)).
+
+#### Do I need a PC?
+
+Not for Google Gemini, on any version. You need a PC on your home network only to use OpenAI,
+Anthropic Claude or OpenRouter on Android 4.4 and older. The relay needs only Python 3.
+
+#### Is it free?
+
+The app is free, with no ads and no in-app purchases. If the AI service charges for API use, it bills
+you directly; some services have a free tier. Check their current prices.
+
+#### Is my API key safe?
+
+The key is sent only to the AI service you chose (or to your own relay). On Android 5.1 and older it is
+only obfuscated on the phone, and on Android 2.3–4.0 the direct connection uses TLS 1.0. Use a
+dedicated key with a spending limit. [Details](#api-keys-please-read)
+
+#### Does it run on BlackBerry 10? Do I need root?
+
+Yes. The same APK runs on BlackBerry 10, and Google Gemini connects directly, with no PC. The app does
+not use root: you install the APK from the file manager, and the app carries the root certificates it
+needs for Gemini. The one phone the author tested, a BlackBerry Classic with 10.3.3, happens to be
+rooted, so a phone without root has not been tried yet. Other models (Passport, Q10, Q5, Z10, Z30, Z3,
+Leap) are untested too. If it runs on yours, please tell us. [How to use it](#blackberry-10)
+
+#### Which phones has it been tested on?
+
+As of December 2026, on real phones: Sony Ericsson Xperia arc (Android 2.3.4), Sony Xperia acro HD
+(4.0.4), Vodafone VFD 200 (5.1), Google Pixel 6 (17) and BlackBerry Classic (BlackBerry 10.3.3).
+Android 3.x (Honeycomb) was checked on an emulator (3.2). [Full table](#tested-by-the-author)
 
 ### Download
 
@@ -90,8 +143,10 @@ to Google Gemini directly. Other services connect as on Android 2.3–4.4 (see "
    ("Auto" does not detect the keyboard on the BlackBerry Classic). Enter adds a line break;
    pressing it again on the empty last line sends.
 
-Tested on one phone only: a BlackBerry Classic (SQC100-1) with BlackBerry 10.3.3, rooted, with extra
-CA certificates installed. Other models, and phones that are not rooted, are untested. Voice input is
+Tested on one phone only: a BlackBerry Classic (SQC100-1) with BlackBerry 10.3.3. That phone happens
+to be rooted and to have extra CA certificates installed, but the app needs neither: it does not use
+root, and it carries the root certificates it needs for Google Gemini. A phone without root has not
+been tried yet, and other models are untested. Voice input is
 not available, and replies cannot be read aloud in Japanese. API keys are only obfuscated on the
 phone (see "API keys: please read"). Please tell us how it runs on yours.
 
@@ -159,9 +214,8 @@ What the author found in December 2026, on Android 4.4 and older:
 | Vodafone VFD 200 | 5.1 | real phone | Chat (an earlier build of 0.1.0) | 2026-11 |
 | Google Pixel 6 | 17 | real phone | Direct connections: chat with Google Gemini and an OpenAI-compatible service, AI-made chat titles, screen insets, the settings screen | 2026-12 |
 | Emulator | 2.3.7 | emulator | Through the relay, with a local test server instead of a real AI provider: both languages and themes, error messages, "Copy error report", the "Untested" mark | 2026-11 |
+| Emulator (tablet screen) | 3.2 | emulator | Install and start, the main screens, settings, Japanese and the light theme, the chat list; a direct connection to Google Gemini reached Google's server (a fake key was used, so there was no chat) | 2026-12 |
 | Emulator | 4.4.2 | emulator | With a local test server instead of a real AI provider: retries, interrupted replies and "Continue", the "Physical keyboard" setting | 2026-12 |
-
-Android 3.x has not been checked at all.
 
 ### Reports from users
 
@@ -228,11 +282,56 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 
 **Android 2.3 から 17 まで、1 本の APK で AI とチャットできます。**
 
+HauntChat は、公式の AI アプリが入らなくなった古い Android でも使える、無料・オープンソースの AI チャットです。
+0.3MB の 1 本の APK が、Android 2.3（Gingerbread）から 17 までのどの版でも動き、BlackBerry 10 でも動きます。
+Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama に、自分の API キーでつなぎます。
+Google Gemini には、どの版でも端末からそのままつながり、PC は要りません。
+（版 0.1.2。2026 年 12 月に実機で確かめた時点）
+
 - Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。API キーは自分で用意します。
 - 返事は、書かれるそばから表示されます。画像（対応するモデルだけ）とテキストファイルも送れます。
 - 古い端末に収まる小ささ: 0.3MB、Java だけ、外部のライブラリなし。ヒープ 24〜32MB の端末でも動きます。
 - 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば自分の中継だけです。
 - パスコードロック、暗い表示と明るい表示、会話の履歴の書き出しと読み込み（API キーは書き出しません）。英語と日本語。
+
+### よくある質問
+
+#### Android 4.4（KitKat）・4.0・2.3 で AI チャットは使えますか？
+
+使えます。HauntChat はこの版のために作っています。Google Gemini には、端末からそのままつながります。
+OpenAI・Anthropic Claude・OpenRouter は Android 4.4 以前からの接続を断るので、この版では家の PC で動かす小さな中継を通します（[つなぎ方](#つなぎ方)）。
+
+#### 公式の Gemini のアプリが入らない端末でも、Gemini を使えますか？
+
+使えます。HauntChat は、Google AI Studio で用意した自分の API キーで Gemini の API につなぐので、Gemini のアプリも Google Play も要りません。
+
+#### 古い端末で ChatGPT や Claude は使えますか？
+
+ChatGPT や Claude のアプリではありませんが、同じ会社のモデル（OpenAI の GPT・Anthropic の Claude）を、自分の API キーで使えます。キーは OpenAI か Anthropic で用意します。API の料金は、ChatGPT や Claude の月額とは別に、その会社から請求されます。
+Android 5.0 以降はそのまま、4.4 以前は中継を通してつながります。OpenAI と Claude は、作者がまだこのアプリで試していません（[「未確認」の印](#つなげる会社と未確認の印)）。
+
+#### PC は要りますか？
+
+Google Gemini なら、どの版でも要りません。PC が要るのは、Android 4.4 以前で OpenAI・Anthropic Claude・OpenRouter を使うときだけです。中継に要るのは Python 3 だけです。
+
+#### 無料ですか？
+
+アプリは無料で、広告もアプリ内の課金もありません。AI の会社が API の料金を取る場合は、その会社から直接請求されます。無料の枠がある会社もあります。今の料金は各社で確かめてください。
+
+#### API キーは安全ですか？
+
+キーを送るのは、選んだ AI の会社（と、使っていれば自分の中継）だけです。Android 5.1 以前ではキーを難読化して保存するだけで、Android 2.3〜4.0 の直接の接続は TLS 1.0 です。
+使用額の上限を付けた、このアプリ専用のキーを使ってください。[詳しく](#api-キーの扱いについての注意)
+
+#### BlackBerry 10 でも使えますか？ root 化は要りますか？
+
+使えます。同じ APK が BlackBerry 10 で動き、Google Gemini には PC なしでつながります。アプリは root を使いません。APK はファイルマネージャーから入れられ、Gemini につなぐのに要るルート証明書はアプリが持っています。
+ただ、作者が試した 1 台（BlackBerry Classic、10.3.3）はたまたま root 化してあったので、root 化していない端末はまだ試していません。ほかの機種（Passport・Q10・Q5・Z10・Z30・Z3・Leap）も未確認です。動いたら、ぜひ知らせてください。[使い方](#blackberry-10-1)
+
+#### どの端末で確かめましたか？
+
+2026 年 12 月の時点で、実機は Sony Ericsson Xperia arc（Android 2.3.4）・Sony Xperia acro HD（4.0.4）・Vodafone VFD 200（5.1）・Google Pixel 6（17）・BlackBerry Classic（BlackBerry 10.3.3）です。
+Android 3.x（Honeycomb）は、エミュレーター（3.2）で確かめました。[表を見る](#作者が確かめた範囲)
 
 ### 入手
 
@@ -271,8 +370,8 @@ Android 2.3〜4.0 で中継なしで使う前に、[API キーの扱いについ
 3. 画面に触らずに打って送るには、「設定」の「物理キーボード」を**オン**にします（BlackBerry Classic では「自動」だとキーボードを見つけられません）。
    Enter で改行、空の最後の行でもう 1 回押すと送信です。
 
-確かめたのは 1 台だけです: BlackBerry Classic（SQC100-1）、BlackBerry 10.3.3。root 化して CA 証明書を足してあります。
-ほかの機種と、root 化していない端末では確かめていません。音声入力は使えず、日本語の読み上げもできません。
+確かめたのは 1 台だけです: BlackBerry Classic（SQC100-1）、BlackBerry 10.3.3。この端末はたまたま root 化して CA 証明書を足してありますが、アプリにはどちらも要りません。アプリは root を使わず、Google Gemini につなぐのに要るルート証明書を自分で持っています。
+root 化していない端末とほかの機種では、まだ確かめていません。音声入力は使えず、日本語の読み上げもできません。
 API キーは端末の中で難読化されるだけです（「API キーの扱いについての注意」を見てください）。
 お使いの端末で動いたか、ぜひ知らせてください。
 
@@ -333,9 +432,8 @@ Android 4.4 以前について、2026 年 12 月に作者が確かめた結果�
 | Vodafone VFD 200 | 5.1 | 実機 | 会話（0.1.0 の前のビルド） | 2026-11 |
 | Google Pixel 6 | 17 | 実機 | 直接の接続: Google Gemini と OpenAI 互換のサービスでの会話、AI で会話の題を作る、画面の収まり、設定の画面 | 2026-12 |
 | エミュレーター | 2.3.7 | エミュレーター | 中継を通し、本物の AI の会社の代わりに手元の試験用のサーバーで: 日本語と英語・暗い表示と明るい表示、エラーの知らせ、「エラー報告をコピー」、「未確認」の印 | 2026-11 |
+| エミュレーター（タブレットの画面） | 3.2 | エミュレーター | 入れる・起動・主な画面・設定・日本語と明るい表示・会話の一覧。直接の接続で Google Gemini のサーバーまで届いた（作り物のキーを使ったので、会話はしていない） | 2026-12 |
 | エミュレーター | 4.4.2 | エミュレーター | 本物の AI の会社の代わりに手元の試験用のサーバーで: 送り直し、途中で止まった返事と「続きから」、「物理キーボード」の設定 | 2026-12 |
-
-Android 3.x は、まったく確かめていません。
 
 ### 利用者の報告
 
