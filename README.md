@@ -22,14 +22,14 @@
 </p>
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23%" alt="Chat">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23%" alt="Chat history">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23%" alt="Settings">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="About">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23%" alt="Start screen">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23%" alt="Chat">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23%" alt="Chat history">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="Settings">
 </p>
 
 <p align="center">
-  <sub>Screenshots: Sony Xperia acro HD (SO-03D), Android 4.0.4. The chat is a sample made for the screenshots.</sub>
+  <sub>Screenshots: Sony Xperia acro HD (SO-03D), Android 4.0.4. From the left: the start screen, a chat, chat history, settings. The chat is a sample made for the screenshots.</sub>
 </p>
 
 ---
