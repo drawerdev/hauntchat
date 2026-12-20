@@ -41,7 +41,8 @@
 HauntChat is a free, open-source AI chat app for old Android phones, including versions that
 official AI apps no longer install on. One 0.3 MB APK runs on every Android version from 2.3
 (Gingerbread) to 17, and also on BlackBerry 10. You connect it to Google Gemini, OpenRouter, OpenAI,
-Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN, with your own API key.
+Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN, with your own API key
+(bring your own key, BYOK).
 Google Gemini connects straight from the phone on every version, with no PC.
 (Version 0.1.2, checked on real phones in December 2026.)
 
@@ -49,6 +50,7 @@ Google Gemini connects straight from the phone on every version, with no PC.
   (you set the URL), or Ollama on your LAN. Bring your own API key.
 - Replies appear as they are written. You can send images (to models that support them) and text files.
 - Small enough for old phones: 0.3 MB, plain Java, no external libraries. It runs even with a 24–32 MB heap.
+  It does not need Google Play or Google Play services.
 - No ads, no tracking. The app only connects to the AI provider you choose, and to your own relay
   if you use one.
 - Passcode lock, dark and light themes, export and import of chat history (API keys are never exported).
@@ -61,6 +63,14 @@ Google Gemini connects straight from the phone on every version, with no PC.
 Yes. HauntChat is made for these versions. Google Gemini connects directly from the phone.
 OpenAI, Anthropic Claude and OpenRouter refuse connections from Android 4.4 and older, so on those
 versions they go through a small relay that you run on a PC at home ([How it connects](#how-it-connects)).
+
+#### The official AI apps do not install on my Android 5–9 phone, or it has no Google Play. Can I use AI chat?
+
+Yes. As of December 2026, the official apps need Google Play and Android 7.0 or later (ChatGPT),
+8.0 or later (Claude) or 10 or later (Gemini). HauntChat needs neither: it does not use Google Play
+services, and on Android 5.0 and later it connects to every service directly, with no PC.
+The author has not tried OpenAI, Claude and Ollama with the app yet
+([the "Untested" mark](#providers-and-the-untested-mark)).
 
 #### The official Gemini app does not install on my phone. Can I still use Gemini?
 
@@ -80,7 +90,7 @@ it needs the relay. The author has not tried OpenAI and Claude with the app yet
 Not for Google Gemini, on any version. You need a PC on your home network only to use OpenAI,
 Anthropic Claude or OpenRouter on Android 4.4 and older. The relay needs only Python 3.
 
-#### Is it free?
+#### Is HauntChat free?
 
 The app is free, with no ads and no in-app purchases. If the AI service charges for API use, it bills
 you directly; some services have a free tier. Check their current prices.
@@ -91,7 +101,7 @@ The key is sent only to the AI service you chose (or to your own relay). On Andr
 only obfuscated on the phone, and on Android 2.3–4.0 the direct connection uses TLS 1.0. Use a
 dedicated key with a spending limit. [Details](#api-keys-please-read)
 
-#### Does it run on BlackBerry 10? Do I need root?
+#### Does HauntChat run on BlackBerry 10? Do I need root?
 
 Yes. The same APK runs on BlackBerry 10, and Google Gemini connects directly, with no PC. The app does
 not use root: you install the APK from the file manager, and the app carries the root certificates it
@@ -99,7 +109,7 @@ needs for Gemini. The one phone the author tested, a BlackBerry Classic with 10.
 rooted, so a phone without root has not been tried yet. Other models (Passport, Q10, Q5, Z10, Z30, Z3,
 Leap) are untested too. If it runs on yours, please tell us. [How to use it](#blackberry-10)
 
-#### Which phones has it been tested on?
+#### Which phones has HauntChat been tested on?
 
 As of December 2026, on real phones: Sony Ericsson Xperia arc (Android 2.3.4), Sony Xperia acro HD
 (4.0.4), Vodafone VFD 200 (5.1), Google Pixel 6 (17) and BlackBerry Classic (BlackBerry 10.3.3).
@@ -121,6 +131,8 @@ With Google Gemini, that is all you need, even on Android 2.3.
 
 ### How it connects
 
+How HauntChat connects depends on the Android version and the AI service:
+
 | Android | Google Gemini | OpenRouter, OpenAI, Anthropic Claude |
 |---|---|---|
 | 5.0–17 | Direct | Direct |
@@ -134,7 +146,7 @@ Before you use a direct connection on Android 2.3–4.0, read [the notes on API 
 
 ### BlackBerry 10
 
-The same APK runs on BlackBerry 10. You can chat with the physical keyboard, and the phone connects
+The same HauntChat APK runs on BlackBerry 10. You can chat with the physical keyboard, and the phone connects
 to Google Gemini directly. Other services connect as on Android 2.3–4.4 (see "How it connects").
 
 1. Copy the APK to the phone, open it from the file manager, and allow apps from other sources if asked.
@@ -152,7 +164,7 @@ phone (see "API keys: please read"). Please tell us how it runs on yours.
 
 ### Designed for
 
-Runs on Android 2.3, 3.x, 4.0, 4.1, 4.2, 4.3, 4.4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 and 17 (Gingerbread, Honeycomb, Ice Cream Sandwich, Jelly Bean, KitKat, Lollipop and later). One APK.
+HauntChat runs on Android 2.3, 3.x, 4.0, 4.1, 4.2, 4.3, 4.4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 and 17 (Gingerbread, Honeycomb, Ice Cream Sandwich, Jelly Bean, KitKat, Lollipop and later). One APK.
 
 | | |
 |---|---|
@@ -196,7 +208,7 @@ report it (see "Report a problem").
 
 ### Connection details
 
-What the author found in December 2026, on Android 4.4 and older:
+What the author found in December 2026 when connecting HauntChat on Android 4.4 and older:
 
 - "Auto" uses the relay if you set its URL, and connects directly if not. You can change this in Settings.
 - OpenRouter, OpenAI, Anthropic Claude, DeepSeek and Ollama's cloud refused a direct connection from both
@@ -284,13 +296,14 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 
 HauntChat は、公式の AI アプリが入らなくなった古い Android でも使える、無料・オープンソースの AI チャットです。
 0.3MB の 1 本の APK が、Android 2.3（Gingerbread）から 17 までのどの版でも動き、BlackBerry 10 でも動きます。
-Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama に、自分の API キーでつなぎます。
+Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama に、自分の API キーでつなぎます（BYOK: Bring Your Own Key）。
 Google Gemini には、どの版でも端末からそのままつながり、PC は要りません。
 （版 0.1.2。2026 年 12 月に実機で確かめた時点）
 
 - Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。API キーは自分で用意します。
 - 返事は、書かれるそばから表示されます。画像（対応するモデルだけ）とテキストファイルも送れます。
 - 古い端末に収まる小ささ: 0.3MB、Java だけ、外部のライブラリなし。ヒープ 24〜32MB の端末でも動きます。
+  Google Play も Google Play 開発者サービスも要りません。
 - 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば自分の中継だけです。
 - パスコードロック、暗い表示と明るい表示、会話の履歴の書き出しと読み込み（API キーは書き出しません）。英語と日本語。
 
@@ -300,6 +313,11 @@ Google Gemini には、どの版でも端末からそのままつながり、PC 
 
 使えます。HauntChat はこの版のために作っています。Google Gemini には、端末からそのままつながります。
 OpenAI・Anthropic Claude・OpenRouter は Android 4.4 以前からの接続を断るので、この版では家の PC で動かす小さな中継を通します（[つなぎ方](#つなぎ方)）。
+
+#### Android 5〜9 で公式の AI アプリが入らない端末や、Google Play の無い端末でも使えますか？
+
+使えます。2026 年 12 月の時点で、公式のアプリは Google Play と、Android 7.0 以降（ChatGPT）・8.0 以降（Claude）・10 以降（Gemini）が要ります。HauntChat はどちらも要りません。
+Google Play 開発者サービスを使わず、Android 5.0 以降ではどの会社にも PC なしでそのままつながります。OpenAI・Claude・Ollama は、作者がまだこのアプリで試していません（[「未確認」の印](#つなげる会社と未確認の印)）。
 
 #### 公式の Gemini のアプリが入らない端末でも、Gemini を使えますか？
 
@@ -314,7 +332,7 @@ Android 5.0 以降はそのまま、4.4 以前は中継を通してつながり�
 
 Google Gemini なら、どの版でも要りません。PC が要るのは、Android 4.4 以前で OpenAI・Anthropic Claude・OpenRouter を使うときだけです。中継に要るのは Python 3 だけです。
 
-#### 無料ですか？
+#### HauntChat は無料ですか？
 
 アプリは無料で、広告もアプリ内の課金もありません。AI の会社が API の料金を取る場合は、その会社から直接請求されます。無料の枠がある会社もあります。今の料金は各社で確かめてください。
 
@@ -323,12 +341,12 @@ Google Gemini なら、どの版でも要りません。PC が要るのは、And
 キーを送るのは、選んだ AI の会社（と、使っていれば自分の中継）だけです。Android 5.1 以前ではキーを難読化して保存するだけで、Android 2.3〜4.0 の直接の接続は TLS 1.0 です。
 使用額の上限を付けた、このアプリ専用のキーを使ってください。[詳しく](#api-キーの扱いについての注意)
 
-#### BlackBerry 10 でも使えますか？ root 化は要りますか？
+#### HauntChat は BlackBerry 10 でも使えますか？ root 化は要りますか？
 
 使えます。同じ APK が BlackBerry 10 で動き、Google Gemini には PC なしでつながります。アプリは root を使いません。APK はファイルマネージャーから入れられ、Gemini につなぐのに要るルート証明書はアプリが持っています。
 ただ、作者が試した 1 台（BlackBerry Classic、10.3.3）はたまたま root 化してあったので、root 化していない端末はまだ試していません。ほかの機種（Passport・Q10・Q5・Z10・Z30・Z3・Leap）も未確認です。動いたら、ぜひ知らせてください。[使い方](#blackberry-10-1)
 
-#### どの端末で確かめましたか？
+#### HauntChat はどの端末で確かめましたか？
 
 2026 年 12 月の時点で、実機は Sony Ericsson Xperia arc（Android 2.3.4）・Sony Xperia acro HD（4.0.4）・Vodafone VFD 200（5.1）・Google Pixel 6（17）・BlackBerry Classic（BlackBerry 10.3.3）です。
 Android 3.x（Honeycomb）は、エミュレーター（3.2）で確かめました。[表を見る](#作者が確かめた範囲)
@@ -349,6 +367,8 @@ Google Gemini なら、Android 2.3 でもこれだけで使えます。
 
 ### つなぎ方
 
+HauntChat のつなぎ方は、Android の版と AI の会社で次のように変わります。
+
 | Android | Google Gemini | OpenRouter・OpenAI・Anthropic Claude |
 |---|---|---|
 | 5.0〜17 | そのまま | そのまま |
@@ -362,7 +382,7 @@ Android 2.3〜4.0 で中継なしで使う前に、[API キーの扱いについ
 
 ### BlackBerry 10
 
-同じ APK が BlackBerry 10 でも動きます。物理キーボードで会話でき、Google Gemini にそのままつながります。
+HauntChat の同じ APK が BlackBerry 10 でも動きます。物理キーボードで会話でき、Google Gemini にそのままつながります。
 ほかの会社へのつなぎ方は、Android 2.3〜4.4 と同じです（「つなぎ方」を見てください）。
 
 1. APK を端末へ送り、ファイルマネージャーから開きます。ほかの場所から入れるアプリの許可を求められたら、許可します。
@@ -377,7 +397,7 @@ API キーは端末の中で難読化されるだけです（「API キーの扱
 
 ### 設計の対象
 
-Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8、9、10、11、12、13、14、15、16、17 で使えるように作っています（APK は 1 本）。
+HauntChat は、Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8、9、10、11、12、13、14、15、16、17 で使えるように作っています（APK は 1 本）。
 
 | | |
 |---|---|
@@ -416,7 +436,7 @@ Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8、9、10、11、
 
 ### 接続の詳細
 
-Android 4.4 以前について、2026 年 12 月に作者が確かめた結果です。
+Android 4.4 以前で HauntChat をつないだときの、2026 年 12 月に作者が確かめた結果です。
 
 - 「自動」は、中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます）。
 - OpenRouter・OpenAI・Anthropic Claude・DeepSeek・Ollama のクラウドには、2.3.7 と 4.4.2 のエミュレーターのどちらからも、直接の接続を断られました。
