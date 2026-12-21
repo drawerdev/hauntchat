@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/drawerdev/hauntchat/releases/latest"><strong>Download APK</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://drawerdev.github.io/#hauntchat"><strong>Website</strong></a>
+  <a href="https://drawerdev.github.io/hauntchat/"><strong>Website</strong></a>
   &nbsp;·&nbsp;
   <a href="#日本語"><strong>日本語</strong></a>
 </p>
@@ -117,7 +117,7 @@ Android 3.x (Honeycomb) was checked on an emulator (3.2). [Full table](#tested-b
 
 ### Download
 
-Get it from <https://drawerdev.github.io/> or this repository's Releases.
+Get it from <https://drawerdev.github.io/hauntchat/> or this repository's Releases.
 Each release lists the APK's SHA-256 and the signing certificate's SHA-256 fingerprint.
 Copies from anywhere else may be fake.
 
@@ -353,7 +353,7 @@ Android 3.x（Honeycomb）は、エミュレーター（3.2）で確かめまし
 
 ### 入手
 
-<https://drawerdev.github.io/> か、このリポジトリの Releases から入れてください。
+<https://drawerdev.github.io/ja/hauntchat/> か、このリポジトリの Releases から入れてください。
 各リリースに、APK の SHA-256 と、署名の証明書の指紋（SHA-256）を載せています。
 ほかの場所から入れたものは、偽物の可能性があります。
 
