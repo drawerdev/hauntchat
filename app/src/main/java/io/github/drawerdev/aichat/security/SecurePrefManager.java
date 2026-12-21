@@ -47,6 +47,10 @@ public final class SecurePrefManager {
     private static final String KEY_LANGUAGE_MODE = "language_mode";
     private static final String KEY_HARD_KEYBOARD_MODE = "hard_keyboard_mode";
     private static final String KEY_SAVED_MODELS_PREFIX = "saved_models_";
+    private static final String KEY_ONBOARDING_DONE = "onboarding_done";
+    private static final String KEY_ONBOARDING_JUST_DONE = "onboarding_just_done";
+    private static final String KEY_AUTO_FREE_MODEL_ID = "auto_free_model_id";
+    private static final String KEY_AUTO_GEMINI_MODEL_ID = "auto_gemini_model_id";
 
     public static final int DEFAULT_CHAT_FONT_SIZE_SP = 15;
 
@@ -254,6 +258,56 @@ public final class SecurePrefManager {
 
     public void setAiTitleEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_AI_TITLES, enabled).apply();
+    }
+
+    public boolean isOnboardingDone() {
+        return prefs.getBoolean(KEY_ONBOARDING_DONE, false);
+    }
+
+    public void setOnboardingDone(boolean done) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply();
+    }
+
+    /** Set when the free-start flow finishes; cleared after the first send. */
+    public boolean isOnboardingJustDone() {
+        return prefs.getBoolean(KEY_ONBOARDING_JUST_DONE, false);
+    }
+
+    public void setOnboardingJustDone(boolean justDone) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_JUST_DONE, justDone).apply();
+    }
+
+    /** The model the app picked for the free-start user; empty when there is no such flag. */
+    public String getAutoFreeModelId() {
+        String v = prefs.getString(KEY_AUTO_FREE_MODEL_ID, "");
+        return v != null ? v : "";
+    }
+
+    public void setAutoFreeModelId(String modelId) {
+        String v = modelId != null ? modelId.trim() : "";
+        prefs.edit().putString(KEY_AUTO_FREE_MODEL_ID, v).apply();
+    }
+
+    /** The Gemini model the app picked from the list at first run; empty when there is no such flag. */
+    public String getAutoGeminiModelId() {
+        String v = prefs.getString(KEY_AUTO_GEMINI_MODEL_ID, "");
+        return v != null ? v : "";
+    }
+
+    public void setAutoGeminiModelId(String modelId) {
+        String v = modelId != null ? modelId.trim() : "";
+        prefs.edit().putString(KEY_AUTO_GEMINI_MODEL_ID, v).apply();
+    }
+
+    /** True when any provider has a non-blank stored API key. */
+    public boolean hasAnyApiKey() {
+        for (ProviderType type : ProviderType.values()) {
+            String key = getApiKey(type.id);
+            if (key != null && key.trim().length() > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean isProxyBypassLocal() {

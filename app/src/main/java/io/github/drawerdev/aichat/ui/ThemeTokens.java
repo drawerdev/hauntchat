@@ -215,4 +215,43 @@ public final class ThemeTokens {
             }
         });
     }
+
+    /** The text-field look: darker fill, 1dp border, 2dp accent border when focused, 8dp corners, 48dp min height.
+     *  monoWhenFilled: hint in the normal face, typed text in monospace (for keys and codes). */
+    public static void styleInputField(Context ctx, ThemeTokens theme, final EditText et, boolean monoWhenFilled) {
+        et.setTextColor(theme.text);
+        et.setHintTextColor(theme.subText);
+        if (monoWhenFilled) {
+            // The visible-password type uses a monospace face, which makes the hint too wide on small
+            // screens. The hint uses the normal face; a typed key or code uses monospace (l, 1, I and O, 0).
+            et.setTypeface(android.graphics.Typeface.DEFAULT);
+            et.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                }
+
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    android.graphics.Typeface want = s.length() == 0
+                            ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE;
+                    if (et.getTypeface() != want) {
+                        et.setTypeface(want);
+                    }
+                }
+            });
+        }
+        et.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10));
+        et.setMinimumHeight(dp(ctx, 48));
+        int fill = theme.isDark ? 0xFF0B0B0D : 0xFFFFFFFF;
+        android.graphics.drawable.StateListDrawable inputBg = new android.graphics.drawable.StateListDrawable();
+        inputBg.addState(new int[] {android.R.attr.state_focused},
+                makeRoundedBg(ctx, fill, theme.accentBg, 8, 2));
+        inputBg.addState(new int[] {},
+                makeRoundedBg(ctx, fill, theme.subText, 8, 1));
+        setBg(et, inputBg);
+    }
 }

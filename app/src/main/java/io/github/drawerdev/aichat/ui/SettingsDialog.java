@@ -1,5 +1,6 @@
 package io.github.drawerdev.aichat.ui;
 
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -15,15 +16,18 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import io.github.drawerdev.aichat.BuildConfig;
 import io.github.drawerdev.aichat.R;
@@ -65,10 +69,8 @@ public class SettingsDialog {
     private ScrollView bodyScroll;
     private View focusHolder;
 
-    private final Map<String, String> apiKeysDraft = new HashMap<String, String>();
     private final Map<String, String> baseUrlsDraft = new HashMap<String, String>();
     private ProviderType selectedProvider = ProviderType.GEMINI;
-    private boolean showApiKeyPlain = false;
 
     private String languageDraft;
     private boolean darkThemeDraft;
@@ -95,8 +97,8 @@ public class SettingsDialog {
     private TextView[] imageEdgePills;
     private TextView[] providerPills;
     private TextView apiKeyLabel;
-    private EditText apiKeyInput;
-    private TextView toggleApiKeyVisBtn;
+    private TextView apiKeyStatus;
+    private TextView changeApiKeyBtn;
     private EditText baseUrlInput;
     private final int[] proxyModeValues = new int[]{
             ProxyMode.AUTO, ProxyMode.ALWAYS_DIRECT, ProxyMode.ALWAYS_PROXY
@@ -134,9 +136,7 @@ public class SettingsDialog {
         ProviderType[] providers = ProviderType.values();
         for (int i = 0; i < providers.length; i++) {
             ProviderType p = providers[i];
-            String key = prefManager.getApiKey(p.id);
             String url = prefManager.getBaseUrl(p.id);
-            apiKeysDraft.put(p.id, key != null ? key : "");
             baseUrlsDraft.put(p.id, url != null && url.length() > 0 ? url : p.defaultBaseUrl);
         }
         languageDraft = I18n.normalizeMode(prefManager.getLanguageMode());
@@ -212,9 +212,6 @@ public class SettingsDialog {
     }
 
     private void syncVisibleInputsToDrafts() {
-        if (apiKeyInput != null) {
-            apiKeysDraft.put(selectedProvider.id, apiKeyInput.getText().toString().trim());
-        }
         if (baseUrlInput != null) {
             baseUrlsDraft.put(selectedProvider.id, baseUrlInput.getText().toString().trim());
         }
@@ -572,34 +569,36 @@ public class SettingsDialog {
         krLp.bottomMargin = ThemeTokens.dp(context, 10);
         keyRow.setLayoutParams(krLp);
 
-        apiKeyInput = createStyledEditText("", "");
-        apiKeyInput.setSelectAllOnFocus(false);
-        apiKeyInput.setLayoutParams(new LinearLayout.LayoutParams(
+        apiKeyStatus = new TextView(context);
+        apiKeyStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        apiKeyStatus.setTextColor(theme.text);
+        apiKeyStatus.setGravity(Gravity.CENTER_VERTICAL);
+        apiKeyStatus.setLayoutParams(new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-        keyRow.addView(apiKeyInput);
+        keyRow.addView(apiKeyStatus);
 
-        toggleApiKeyVisBtn = new TextView(context);
-        toggleApiKeyVisBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        toggleApiKeyVisBtn.setTextColor(theme.text);
-        toggleApiKeyVisBtn.setPadding(
+        changeApiKeyBtn = new TextView(context);
+        changeApiKeyBtn.setText(I18n.tr("Change", "変える"));
+        changeApiKeyBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        changeApiKeyBtn.setTextColor(theme.text);
+        changeApiKeyBtn.setPadding(
                 ThemeTokens.dp(context, 10),
                 ThemeTokens.dp(context, 8),
                 ThemeTokens.dp(context, 10),
                 ThemeTokens.dp(context, 8));
-        ThemeTokens.setBg(toggleApiKeyVisBtn, ThemeTokens.makeRoundedBg(
+        ThemeTokens.setBg(changeApiKeyBtn, ThemeTokens.makeRoundedBg(
                 context, theme.surfaceAlt, theme.border, 10, 1));
         LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tvLp.leftMargin = ThemeTokens.dp(context, 6);
-        toggleApiKeyVisBtn.setLayoutParams(tvLp);
-        toggleApiKeyVisBtn.setOnClickListener(new View.OnClickListener() {
+        changeApiKeyBtn.setLayoutParams(tvLp);
+        changeApiKeyBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showApiKeyPlain = !showApiKeyPlain;
-                updateApiKeyVisibilityUi();
+                showApiKeyChangeDialog();
             }
         });
-        keyRow.addView(toggleApiKeyVisBtn);
+        keyRow.addView(changeApiKeyBtn);
         card.addView(keyRow);
 
         card.addView(createFieldLabel(I18n.tr("Base URL", "ベース URL")));
@@ -630,7 +629,6 @@ public class SettingsDialog {
         card.addView(aiTitleRow);
 
         updateProviderSectionUi();
-        updateApiKeyVisibilityUi();
 
         parent.addView(card);
     }
@@ -655,13 +653,7 @@ public class SettingsDialog {
         if (apiKeyLabel != null) {
             apiKeyLabel.setText(ProviderLabels.plainLabel(selectedProvider) + I18n.tr(" API Key", " API キー"));
         }
-        if (apiKeyInput != null) {
-            apiKeyInput.setHint(selectedProvider.requiresKey
-                    ? I18n.tr("Enter API key", "API キーを入力")
-                    : I18n.tr("Optional", "不要（任意）"));
-            String keyDraft = apiKeysDraft.get(selectedProvider.id);
-            apiKeyInput.setText(keyDraft != null ? keyDraft : "");
-        }
+        refreshApiKeyStatus();
         if (baseUrlInput != null) {
             baseUrlInput.setHint(selectedProvider.defaultBaseUrl);
             String urlDraft = baseUrlsDraft.get(selectedProvider.id);
@@ -669,20 +661,205 @@ public class SettingsDialog {
         }
     }
 
-    private void updateApiKeyVisibilityUi() {
-        if (apiKeyInput != null) {
-            int selStart = apiKeyInput.getSelectionStart();
-            int selEnd = apiKeyInput.getSelectionEnd();
-            apiKeyInput.setInputType(showApiKeyPlain
-                    ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-                    : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
-            int len = apiKeyInput.getText().length();
-            if (selStart >= 0 && selEnd >= 0) {
-                apiKeyInput.setSelection(Math.min(selStart, len), Math.min(selEnd, len));
-            }
+    private void refreshApiKeyStatus() {
+        if (apiKeyStatus == null) {
+            return;
         }
-        if (toggleApiKeyVisBtn != null) {
-            toggleApiKeyVisBtn.setText(showApiKeyPlain ? I18n.tr("Hide", "隠す") : I18n.tr("Show", "表示"));
+        String stored = prefManager.getApiKey(selectedProvider.id);
+        String status = ApiKeyText.status(stored);
+        if (!selectedProvider.requiresKey && (stored == null || stored.trim().length() == 0)) {
+            status = I18n.tr("Not set (not needed)", "未設定（不要）");
+        }
+        apiKeyStatus.setText(status);
+    }
+
+    /** A small dialog to type a new key. The stored key is never shown; nothing is saved until "Save". */
+    private void showApiKeyChangeDialog() {
+        final ProviderType provider = selectedProvider;
+        final Dialog keyDialog = new Dialog(context);
+        keyDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(ThemeTokens.dp(context, 18), ThemeTokens.dp(context, 16),
+                ThemeTokens.dp(context, 18), ThemeTokens.dp(context, 16));
+        ThemeTokens.setBg(box, ThemeTokens.makeRoundedBg(context, theme.surface, theme.border, 16, 1));
+
+        TextView title = new TextView(context);
+        title.setText(ProviderLabels.plainLabel(provider) + I18n.tr(" API key", " API キー"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        title.setTextColor(theme.text);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleLp.bottomMargin = ThemeTokens.dp(context, 10);
+        title.setLayoutParams(titleLp);
+        box.addView(title);
+
+        final EditText input = new EditText(context);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        input.setHint(I18n.tr("Paste or type your key here", "ここにキーを貼るか、打ち込む"));
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        ThemeTokens.styleInputField(context, theme, input, true);
+        input.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(input);
+
+        final boolean[] plain = new boolean[] {false};
+        final TextView toggle = new TextView(context);
+        toggle.setText(I18n.tr("Show", "表示"));
+        toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        toggle.setTextColor(theme.text);
+        toggle.setPadding(ThemeTokens.dp(context, 10), ThemeTokens.dp(context, 8),
+                ThemeTokens.dp(context, 10), ThemeTokens.dp(context, 8));
+        ThemeTokens.setBg(toggle, ThemeTokens.makeRoundedBg(
+                context, theme.surfaceAlt, theme.border, 10, 1));
+        LinearLayout.LayoutParams togLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        togLp.topMargin = ThemeTokens.dp(context, 8);
+        toggle.setLayoutParams(togLp);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                plain[0] = !plain[0];
+                int selStart = input.getSelectionStart();
+                int selEnd = input.getSelectionEnd();
+                input.setInputType(plain[0]
+                        ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                        : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+                int len = input.getText().length();
+                if (selStart >= 0 && selEnd >= 0) {
+                    input.setSelection(Math.min(selStart, len), Math.min(selEnd, len));
+                }
+                toggle.setText(plain[0] ? I18n.tr("Hide", "隠す") : I18n.tr("Show", "表示"));
+            }
+        });
+        box.addView(toggle);
+
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnRowLp.topMargin = ThemeTokens.dp(context, 14);
+        buttons.setLayoutParams(btnRowLp);
+
+        TextView cancel = makeKeyDialogButton(I18n.tr("Cancel", "やめる"), theme.text,
+                ThemeTokens.makeRoundedBg(context, theme.surfaceAlt, theme.border, 12, 1));
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                keyDialog.dismiss();
+            }
+        });
+        buttons.addView(cancel);
+
+        TextView save = makeKeyDialogButton(I18n.tr("Save", "保存"), theme.accentFg,
+                ThemeTokens.makeRoundedBg(context, theme.accentBg, theme.accentBg, 12, 0));
+        ((LinearLayout.LayoutParams) save.getLayoutParams()).leftMargin = ThemeTokens.dp(context, 8);
+        final Runnable doSave = new Runnable() {
+            @Override
+            public void run() {
+                saveApiKeyFromDialog(keyDialog, provider, input.getText().toString());
+            }
+        };
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                doSave.run();
+            }
+        });
+        buttons.addView(save);
+        box.addView(buttons);
+
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                boolean isAction = actionId == EditorInfo.IME_ACTION_DONE;
+                boolean isEnter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER;
+                if (isAction || isEnter) {
+                    if (event == null || event.getAction() == KeyEvent.ACTION_DOWN) {
+                        doSave.run();
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+        input.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int keyCode, KeyEvent event) {
+                if (keyCode == KeyEvent.KEYCODE_ENTER && event != null) {
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                        doSave.run();
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        keyDialog.setContentView(box);
+        keyDialog.setCanceledOnTouchOutside(true);
+        Window w = keyDialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = context.getResources().getDisplayMetrics();
+            int width = Math.min(dm.widthPixels - ThemeTokens.dp(context, 32), ThemeTokens.dp(context, 420));
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        keyDialog.show();
+    }
+
+    private TextView makeKeyDialogButton(String label, int color, android.graphics.drawable.Drawable bg) {
+        TextView b = new TextView(context);
+        b.setText(label);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        b.setTextColor(color);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(ThemeTokens.dp(context, 16), ThemeTokens.dp(context, 10),
+                ThemeTokens.dp(context, 16), ThemeTokens.dp(context, 10));
+        b.setClickable(true);
+        ThemeTokens.setBg(b, bg);
+        b.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return b;
+    }
+
+    private void saveApiKeyFromDialog(final Dialog keyDialog, final ProviderType provider, String typed) {
+        String stored = prefManager.getApiKey(provider.id);
+        final String input = typed == null ? "" : typed.trim();
+        switch (ApiKeyText.saveAction(input, stored)) {
+            case ApiKeyText.SAVE_KEY:
+                prefManager.setApiKey(provider.id, input);
+                keyDialog.dismiss();
+                refreshApiKeyStatus();
+                Toast.makeText(context, I18n.tr("Saved", "保存しました"), Toast.LENGTH_SHORT).show();
+                break;
+            case ApiKeyText.SAVE_CONFIRM_DELETE:
+                new AlertDialog.Builder(context)
+                        .setMessage(I18n.tr("Delete the key?", "キーを消しますか？"))
+                        .setPositiveButton(I18n.tr("Delete", "消す"), new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int which) {
+                                prefManager.setApiKey(provider.id, "");
+                                keyDialog.dismiss();
+                                refreshApiKeyStatus();
+                                Toast.makeText(context, I18n.tr("Deleted", "消しました"),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton(I18n.tr("Cancel", "やめる"), null)
+                        .show();
+                break;
+            default:
+                keyDialog.dismiss();
+                break;
         }
     }
 
@@ -1173,9 +1350,7 @@ public class SettingsDialog {
         if (p == null) {
             return;
         }
-        String key = apiKeysDraft.get(p.id);
         String url = baseUrlsDraft.get(p.id);
-        prefManager.setApiKey(p.id, key != null ? key : "");
         prefManager.setBaseUrl(p.id, (url != null && url.length() > 0) ? url : p.defaultBaseUrl);
     }
 

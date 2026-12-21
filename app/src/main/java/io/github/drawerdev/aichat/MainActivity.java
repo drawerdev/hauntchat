@@ -54,6 +54,7 @@ import io.github.drawerdev.aichat.net.ProviderAdapter;
 import io.github.drawerdev.aichat.ui.ProviderLabels;
 import io.github.drawerdev.aichat.util.ErrorReport;
 import io.github.drawerdev.aichat.net.RawHttpClient;
+import io.github.drawerdev.aichat.onboarding.OnboardingLogic;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
 import io.github.drawerdev.aichat.storage.AttachmentHelper;
 import io.github.drawerdev.aichat.storage.ChatDatabaseHelper;
@@ -61,6 +62,7 @@ import io.github.drawerdev.aichat.storage.ExportImportManager;
 import io.github.drawerdev.aichat.ui.IconFactory;
 import io.github.drawerdev.aichat.ui.MessageAdapter;
 import io.github.drawerdev.aichat.ui.ModelPickerDialog;
+import io.github.drawerdev.aichat.ui.OnboardingView;
 import io.github.drawerdev.aichat.ui.SettingsDialog;
 import io.github.drawerdev.aichat.ui.SlidePanelContainer;
 import io.github.drawerdev.aichat.ui.SystemPromptDialog;
@@ -199,6 +201,15 @@ public class MainActivity extends Activity {
     };
 
     // Root & Drawer Views
+    private FrameLayout appRoot;
+    private OnboardingView onboardingView;
+    private final Runnable finishOnboardingRunnable = new Runnable() {
+        @Override
+        public void run() {
+            finishOnboardingIfShown();
+        }
+    };
+    private boolean activityResumed = false;
     private SlidePanelContainer slideContainer;
     private LinearLayout mainRoot;
     private FrameLayout topBar;
@@ -278,7 +289,10 @@ public class MainActivity extends Activity {
         }
 
         buildUi();
-        setContentView(slideContainer);
+        appRoot = new FrameLayout(this);
+        appRoot.addView(slideContainer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(appRoot);
         applyWindowInsets();
         applyTheme();
 
@@ -287,12 +301,24 @@ public class MainActivity extends Activity {
 
         if (prefs.isLocked()) {
             showPasscodeUnlockDialog();
+        } else {
+            maybeShowOnboarding();
+        }
+
+        String autoFreeId = prefs.getAutoFreeModelId();
+        if (autoFreeId != null && autoFreeId.trim().length() > 0
+                && OnboardingLogic.isAutoFreeModel(autoFreeId, activeProviderId, activeModelId)) {
+            selectFreeModel(false, null);
         }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
+        if (onboardingView != null) {
+            onboardingView.setHostResumed(true);
+        }
         updateWelcomeGhostAnimation();
     }
 
@@ -423,6 +449,7 @@ public class MainActivity extends Activity {
 
     private void focusPromptForHardKeyboard() {
         if (!hardKeyboardMode || promptInput == null || prefs == null || prefs.isLocked()
+                || onboardingView != null
                 || (slideContainer != null && slideContainer.isDrawerOpen())) {
             return;
         }
@@ -431,7 +458,7 @@ public class MainActivity extends Activity {
         promptInput.post(new Runnable() {
             @Override
             public void run() {
-                if (!hardKeyboardMode || !hasWindowFocus() || promptInput == null
+                if (!hardKeyboardMode || !hasWindowFocus() || promptInput == null || onboardingView != null
                         || !promptInput.hasFocus() || prefs.isLocked()
                         || (slideContainer != null && slideContainer.isDrawerOpen())) {
                     return;
@@ -448,6 +475,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         cancelPendingDoubleEnterSend();
+        activityResumed = false;
+        if (onboardingView != null) {
+            onboardingView.setHostResumed(false);
+        }
         if (welcomeGhostView != null) {
             welcomeGhostView.clearAnimation();
         }
@@ -456,6 +487,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(finishOnboardingRunnable);
+        if (onboardingView != null) {
+            onboardingView.destroy();
+            onboardingView = null;
+        }
         disableDoubleEnterWatcher();
         stopStreamStatusTicker();
         if (welcomeGhostView != null) {
@@ -485,6 +521,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (onboardingView != null && onboardingView.onBack()) {
+            return;
+        }
         if (slideContainer != null && slideContainer.isDrawerOpen()) {
             slideContainer.closeDrawer();
             return;
@@ -500,6 +539,9 @@ public class MainActivity extends Activity {
             backCallbackToken = Api33BackWrapper.register(this, new Runnable() {
                 @Override
                 public void run() {
+                    if (onboardingView != null && onboardingView.onBack()) {
+                        return;
+                    }
                     if (slideContainer != null && slideContainer.isDrawerOpen()) {
                         slideContainer.closeDrawer();
                     }
@@ -516,7 +558,7 @@ public class MainActivity extends Activity {
         slideContainer.setDrawerListener(new SlidePanelContainer.DrawerListener() {
             @Override
             public void onDrawerStateChanged(boolean isOpen) {
-                setBackInterceptionEnabled(isOpen);
+                setBackInterceptionEnabled(isOpen || (onboardingView != null && onboardingView.isOnStep2()));
                 if (isOpen) {
                     refreshThreadList(drawerSearchInput != null ? drawerSearchInput.getText().toString() : "");
                 } else {
@@ -1058,42 +1100,50 @@ public class MainActivity extends Activity {
         welcomeContainer.addView(title);
         updateWelcomeGhostAnimation();
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText(I18n.tr(
-                "API 9 - 36 Single-APK Lightweight Client\nConfigure an API key or proxy from the top-right gear icon to get started",
-                "API 9 〜 36 単一 APK・超軽量クライアント\n右上の歯車から API キーまたはプロキシを設定して開始できます"));
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        subtitle.setTextColor(theme.subText);
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setLineSpacing(dp(3), 1.2f);
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = dp(8);
-        subLp.bottomMargin = dp(22);
-        subtitle.setLayoutParams(subLp);
-        welcomeContainer.addView(subtitle);
+        final boolean configured = dispatcher.isActiveProviderConfigured(
+                ProviderType.fromId(activeProviderId));
+        final int subState = OnboardingLogic.subtitleState(prefs.isOnboardingJustDone(), configured);
+        String[] subLines = OnboardingLogic.subtitleLines(subState);
+        for (int li = 0; li < subLines.length; li++) {
+            boolean lead = subState == OnboardingLogic.SUBTITLE_READY && li == 0;
+            TextView subtitle = new TextView(this);
+            subtitle.setText(subLines[li]);
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, lead ? 15 : 13);
+            subtitle.setTextColor(lead ? theme.text : theme.subText);
+            subtitle.setGravity(Gravity.CENTER);
+            subtitle.setLineSpacing(dp(3), 1.2f);
+            LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            subLp.topMargin = dp(li == 0 ? 8 : 4);
+            subLp.bottomMargin = dp(li == subLines.length - 1 ? 22 : 0);
+            subtitle.setLayoutParams(subLp);
+            welcomeContainer.addView(subtitle);
+        }
 
+        // {title, body, "send" or "insert"}
         final String[][] prompts = new String[][]{
                 {
-                        I18n.tr("Code Review", "コードレビュー"),
-                        I18n.tr("Write and explain a memory-efficient ring buffer implementation in Java",
-                                "Java でメモリ効率の良いリングバッファの実装例を書いて解説して")
+                        I18n.tr("Uses for an old phone", "古いスマホの使い道"),
+                        I18n.tr("Give me 5 useful ways to use an old phone I no longer need",
+                                "使わなくなった古いスマホの、便利な使い道を 5 つ教えて"),
+                        "send"
                 },
                 {
-                        I18n.tr("Summarize Points", "ドキュメント要約"),
-                        I18n.tr("Summarize key design points for keeping compatibility across Android 2.3 to Android 17",
-                                "Android 2.3 と Android 17 で互換性を保つ設計ポイントを整理して")
+                        I18n.tr("Summarize text", "文を短くまとめる"),
+                        I18n.tr("Summarize the following in 3 lines:", "次の文を 3 行にまとめて："),
+                        "insert"
                 },
                 {
-                        I18n.tr("Brainstorm Ideas", "アイデア出し"),
-                        I18n.tr("Suggest 5 useful personal tools powered by a local LLM (Ollama)",
-                                "ローカル LLM（Ollama）を活用した便利な個人ツール案を 5 つ出して")
+                        I18n.tr("Translate", "訳す"),
+                        I18n.tr("Translate the following into {}:", "次の文を（{}）に訳して："),
+                        "insert"
                 }
         };
 
         for (int i = 0; i < prompts.length; i++) {
             final String label = prompts[i][0];
             final String query = prompts[i][1];
+            final boolean sendNow = "send".equals(prompts[i][2]);
 
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -1113,7 +1163,7 @@ public class MainActivity extends Activity {
             card.addView(cardTitle);
 
             TextView cardBody = new TextView(this);
-            cardBody.setText(query);
+            cardBody.setText(OnboardingLogic.starterPreview(query));
             cardBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             cardBody.setTextColor(theme.subText);
             LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
@@ -1125,9 +1175,17 @@ public class MainActivity extends Activity {
             card.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    promptInput.setText(query);
-                    promptInput.setSelection(query.length());
-                    sendUserMessage();
+                    if (!configured) {
+                        openSettingsDialog();
+                        return;
+                    }
+                    if (sendNow) {
+                        promptInput.setText(query);
+                        promptInput.setSelection(query.length());
+                        sendUserMessage();
+                    } else {
+                        insertPromptStarter(query);
+                    }
                 }
             });
 
@@ -1135,11 +1193,186 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Puts the text and a line break in the input, cursor at the template's mark (or the end), and opens the keyboard. */
+    private void insertPromptStarter(String body) {
+        String t = OnboardingLogic.starterText(body);
+        final int cursor = Math.max(0, Math.min(OnboardingLogic.starterCursor(body), t.length()));
+        promptInput.setText(t);
+        promptInput.setSelection(cursor);
+        if (hardKeyboardMode) {
+            focusPromptForHardKeyboard();
+            promptInput.setSelection(Math.min(cursor, promptInput.getText().length()));
+            return;
+        }
+        promptInput.requestFocus();
+        promptInput.setSelection(Math.min(cursor, promptInput.getText().length()));
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showSoftInput(promptInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    // ---- First-run onboarding ----
+
+    private void maybeShowOnboarding() {
+        boolean configured = dispatcher.isActiveProviderConfigured(ProviderType.fromId(activeProviderId));
+        boolean anyKey = prefs.hasAnyApiKey();
+        boolean done = prefs.isOnboardingDone();
+        if (OnboardingLogic.shouldShowOnboarding(done, configured, anyKey)) {
+            showOnboarding();
+        } else if (!done && (configured || anyKey)) {
+            prefs.setOnboardingDone(true);
+        }
+    }
+
+    private void showOnboarding() {
+        onboardingView = new OnboardingView(this, prefs, dispatcher, theme,
+                OnboardingLogic.useGeminiFlow(Build.VERSION.SDK_INT),
+                new OnboardingView.Host() {
+                    @Override
+                    public void onOwnKeyChosen() {
+                        prefs.setOnboardingDone(true);
+                        hideOnboarding();
+                        openSettingsDialog();
+                    }
+
+                    @Override
+                    public void onOpenRouterReady() {
+                        activeProviderId = OnboardingLogic.OPENROUTER_PROVIDER_ID;
+                        prefs.setActiveProviderId(activeProviderId);
+                        final Runnable done = finishOnboardingRunnable;
+                        selectFreeModel(true, done);
+                        // Do not keep the user waiting on a slow network: the choice still lands in the background.
+                        mainHandler.postDelayed(done, 20000L);
+                    }
+
+                    @Override
+                    public void onSkipModelWait() {
+                        finishOnboardingIfShown();
+                    }
+
+                    @Override
+                    public void onGeminiReady(String chosen) {
+                        activeProviderId = ProviderType.GEMINI.id;
+                        prefs.setActiveProviderId(activeProviderId);
+                        if (chosen != null) {
+                            activeModelId = chosen;
+                            prefs.setActiveModelId(chosen);
+                            prefs.setAutoGeminiModelId(chosen);
+                        } else {
+                            activeModelId = "";
+                            prefs.setActiveModelId("");
+                            prefs.setAutoGeminiModelId("");
+                        }
+                        finishOnboarding();
+                        if (chosen == null) {
+                            Toast.makeText(MainActivity.this,
+                                    I18n.tr("Please choose a model", "モデルを選んでください"),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+
+                    @Override
+                    public void onStep2Changed(boolean onStep2) {
+                        setBackInterceptionEnabled(onStep2);
+                    }
+                });
+        onboardingView.setHostResumed(activityResumed);
+        appRoot.addView(onboardingView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // The message box under the welcome may already hold the focus (physical keyboard).
+        promptInput.clearFocus();
+        ThemeTokens.hideSoftKeyboard(promptInput);
+    }
+
+    private void hideOnboarding() {
+        if (onboardingView != null) {
+            ThemeTokens.hideSoftKeyboard(onboardingView);
+            onboardingView.destroy();
+            appRoot.removeView(onboardingView);
+            onboardingView = null;
+        }
+        setBackInterceptionEnabled(slideContainer != null && slideContainer.isDrawerOpen());
+    }
+
+    private void finishOnboardingIfShown() {
+        if (onboardingView != null) {
+            finishOnboarding();
+        }
+    }
+
+    /** Step 3 is the normal screen. */
+    private void finishOnboarding() {
+        prefs.setOnboardingDone(true);
+        prefs.setOnboardingJustDone(true);
+        hideOnboarding();
+        updateHeaderLabels();
+        rebuildWelcomeCards();
+        focusPromptForHardKeyboard();
+    }
+
+    /**
+     * Picks the free model on OpenRouter ("openrouter/free", else the first ":free" one) and
+     * remembers that the app chose it. {@code firstSelection} also tells the user when nothing
+     * could be chosen; at startup it stays quiet.
+     */
+    private void selectFreeModel(final boolean firstSelection, final Runnable onDone) {
+        dispatcher.fetchModels(ProviderType.OPENROUTER, new LlmDispatcher.ModelsCallback() {
+            @Override
+            public void onSuccess(List<ModelInfo> models) {
+                List<String> ids = new ArrayList<String>();
+                if (models != null) {
+                    for (ModelInfo m : models) {
+                        if (m != null) {
+                            ids.add(m.id);
+                        }
+                    }
+                }
+                String chosen = OnboardingLogic.chooseFreeModel(ids);
+                if (chosen == null) {
+                    if (firstSelection) {
+                        toastNoFreeModel();
+                    }
+                } else if (!OnboardingLogic.OPENROUTER_PROVIDER_ID.equals(activeProviderId)) {
+                    // Another provider is active now; nothing to choose.
+                } else if (!firstSelection && !OnboardingLogic.isAutoFreeModel(
+                        prefs.getAutoFreeModelId(), activeProviderId, activeModelId)) {
+                    // The user picked a model meanwhile; keep it.
+                } else {
+                    activeModelId = chosen;
+                    prefs.setActiveModelId(chosen);
+                    prefs.setAutoFreeModelId(chosen);
+                    updateHeaderLabels();
+                }
+                if (onDone != null) {
+                    onDone.run();
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (firstSelection) {
+                    toastNoFreeModel();
+                }
+                if (onDone != null) {
+                    onDone.run();
+                }
+            }
+        });
+    }
+
+    private void toastNoFreeModel() {
+        Toast.makeText(this,
+                I18n.tr("No free model is available right now", "今は無料のモデルが見つかりません"),
+                Toast.LENGTH_LONG).show();
+    }
+
     private void applyWindowInsets() {
         if (Build.VERSION.SDK_INT >= 30) {
-            Api30InsetsWrapper.applyEdgeToEdge(this, slideContainer);
+            Api30InsetsWrapper.applyEdgeToEdge(this, appRoot);
         } else if (Build.VERSION.SDK_INT >= 20) {
-            Api20InsetsWrapper.applyEdgeToEdge(this, slideContainer);
+            Api20InsetsWrapper.applyEdgeToEdge(this, appRoot);
         }
     }
 
@@ -1147,6 +1380,7 @@ public class MainActivity extends Activity {
         I18n.setLanguageMode(prefs.getLanguageMode());
         theme = ThemeTokens.of(prefs.isDarkTheme());
 
+        appRoot.setBackgroundColor(theme.bg);
         slideContainer.setBackgroundColor(theme.bg);
         slideContainer.setScrimColor(theme.scrim);
         mainRoot.setBackgroundColor(theme.bg);
@@ -1278,6 +1512,9 @@ public class MainActivity extends Activity {
             ModelInfo resolved = resolveActiveModelInfo();
             String display = (resolved.displayName != null && resolved.displayName.length() > 0)
                     ? resolved.displayName : activeModelId;
+            if (OnboardingLogic.isAutoFreeModel(prefs.getAutoFreeModelId(), activeProviderId, activeModelId)) {
+                display = I18n.tr("Free model (auto)", "無料モデル（自動）");
+            }
             modelPillLabel.setText(display);
         }
 
@@ -1334,6 +1571,7 @@ public class MainActivity extends Activity {
         messageAdapter.setHasMoreHistory(false);
         messageAdapter.setMessages(messages);
         updateHeaderLabels();
+        rebuildWelcomeCards();
         updateEmptyOrListVisibility();
         if (threadListAdapter != null) {
             threadListAdapter.notifyDataSetChanged();
@@ -1465,6 +1703,9 @@ public class MainActivity extends Activity {
 
         messages.add(userMsg);
         messageAdapter.markAnimateMessage(userMsg.id);
+        if (prefs.isOnboardingJustDone()) {
+            prefs.setOnboardingJustDone(false);
+        }
         startAssistantResponse(isNewThread, text);
     }
 
@@ -1954,12 +2195,17 @@ public class MainActivity extends Activity {
                             activeModelId = model.id;
                             prefs.setActiveProviderId(activeProviderId);
                             prefs.setActiveModelId(activeModelId);
+                            prefs.setAutoFreeModelId("");
+                            prefs.setAutoGeminiModelId("");
                             if (currentThread != null) {
                                 currentThread.providerId = activeProviderId;
                                 currentThread.modelId = activeModelId;
                                 dbHelper.updateThreadModel(currentThread.id, activeProviderId, activeModelId);
                             }
                             updateHeaderLabels();
+                            if (currentThread == null) {
+                                rebuildWelcomeCards();
+                            }
                             ProviderLabels.maybeShowUntestedNotice(MainActivity.this, prefs,
                                     ProviderType.fromId(activeProviderId));
                         }

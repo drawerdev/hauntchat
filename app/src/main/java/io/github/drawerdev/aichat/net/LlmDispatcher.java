@@ -11,6 +11,8 @@ import io.github.drawerdev.aichat.model.ChatMessage;
 import io.github.drawerdev.aichat.model.ModelInfo;
 import io.github.drawerdev.aichat.model.ProviderType;
 import io.github.drawerdev.aichat.model.ProxyMode;
+import io.github.drawerdev.aichat.onboarding.FreeStartErrors;
+import io.github.drawerdev.aichat.onboarding.OnboardingLogic;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
 import io.github.drawerdev.aichat.util.I18n;
 
@@ -72,6 +74,12 @@ public final class LlmDispatcher {
         void onError(String message);
     }
 
+    /** Result of {@link #checkModelsAccess}; delivered on the main thread. */
+    public interface KeyCheckCallback {
+        void onResult(boolean ok, int httpStatus, boolean handshakeRefused, String message,
+                      List<String> modelIds);
+    }
+
     public interface HealthCallback {
         void onResult(boolean ok, String detail);
     }
@@ -130,6 +138,10 @@ public final class LlmDispatcher {
         String targetUrl = adapter.buildChatUrl(baseUrl, modelId, true);
         RoutingConfig routing = resolveRouting(targetUrl);
         accumulator.setViaProxy(routing.useProxy);
+        final boolean freeFlagged = OnboardingLogic.isAutoFreeModel(
+                prefs.getAutoFreeModelId(), provider.id, modelId);
+        final boolean geminiFlagged = OnboardingLogic.isAutoGeminiModel(
+                prefs.getAutoGeminiModelId(), provider.id, modelId);
 
         if (routing.useProxy && isBlank(routing.proxyUrl)) {
             accumulator.finishError("Proxy URL is not configured", false);
@@ -252,7 +264,10 @@ public final class LlmDispatcher {
                 return;
             }
 
-            if (attempt < MAX_RETRIES && isRetryableError(state.statusCode, state.exception, state.errorMessage,
+            String freeBody = !isBlank(state.errorBody) ? state.errorBody : state.errorMessage;
+            if (attempt < MAX_RETRIES
+                    && !FreeStartErrors.skipRetry(freeFlagged, state.statusCode, freeBody)
+                    && isRetryableError(state.statusCode, state.exception, state.errorMessage,
                     state.stage)) {
                 attempt++;
                 accumulator.dispatchStatus(STATUS_RETRYING, attempt, MAX_RETRIES, state.statusCode);
@@ -266,6 +281,13 @@ public final class LlmDispatcher {
 
             String finalMsg = buildFailureMessage(state.statusCode, state.errorBody, state.exception,
                     state.errorMessage, routing.useProxy, false, state.stage, state.elapsedSec());
+            String freeMsg = FreeStartErrors.messageFor(freeFlagged, state.statusCode, freeBody);
+            if (freeMsg == null) {
+                freeMsg = FreeStartErrors.geminiMessageFor(geminiFlagged, state.statusCode);
+            }
+            if (freeMsg != null) {
+                finalMsg = freeMsg;
+            }
             accumulator.setHttpStatus(state.statusCode);
             accumulator.setFailureInfo(state.stage, state.errorType(), state.elapsedSec());
             accumulator.finishError(finalMsg, false);
@@ -348,7 +370,7 @@ public final class LlmDispatcher {
                 }
                 String proxyMsg = routing.useProxy
                         ? ProxyMessages.explainProxyError(response.statusCode, response.body) : null;
-                throw new HttpStatusException(proxyMsg != null ? proxyMsg
+                throw new HttpStatusException(response.statusCode, proxyMsg != null ? proxyMsg
                         : ProviderAdapter.extractErrorMessage(response.statusCode, response.body));
             } catch (HttpStatusException statusEx) {
                 throw statusEx;
@@ -376,6 +398,71 @@ public final class LlmDispatcher {
             }
         }
         throw new IOException("Model fetch interrupted");
+    }
+
+    /**
+     * Checks that the stored key works by fetching the model list. The result is delivered on the
+     * main thread. The HTTP status is 0 when there was no HTTP answer.
+     */
+    public void checkModelsAccess(final ProviderType provider, final KeyCheckCallback cb) {
+        final ProviderType effectiveProvider = provider != null ? provider : ProviderType.GEMINI;
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                int status = 0;
+                boolean handshake = false;
+                String message = null;
+                List<String> modelIds = null;
+                try {
+                    List<ModelInfo> fetched = fetchModelsInternal(httpClient, prefs, effectiveProvider);
+                    ok = true;
+                    modelIds = new ArrayList<String>();
+                    if (fetched != null) {
+                        for (ModelInfo mi : fetched) {
+                            if (mi != null && mi.id != null) {
+                                modelIds.add(mi.id);
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    if (e instanceof HttpStatusException) {
+                        status = ((HttpStatusException) e).statusCode;
+                    }
+                    handshake = ProxyMessages.isHandshakeRefused(e);
+                    message = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                }
+                postKeyCheck(cb, ok, status, handshake, message, modelIds);
+            }
+        });
+    }
+
+    private void postKeyCheck(final KeyCheckCallback cb, final boolean ok, final int status,
+                              final boolean handshake, final String message,
+                              final List<String> modelIds) {
+        if (cb == null) {
+            return;
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                cb.onResult(ok, status, handshake, message, modelIds);
+            }
+        });
+    }
+
+    /**
+     * Whether a message could be sent now with the saved settings: the same checks as
+     * {@link #sendChat}. The proxy-or-direct decision uses the host of the provider's chat URL.
+     */
+    public boolean isActiveProviderConfigured(ProviderType p) {
+        ProviderType provider = p != null ? p : ProviderType.GEMINI;
+        ProviderAdapter adapter = ProviderAdapter.forProvider(provider);
+        String targetUrl = adapter.buildChatUrl(prefs.getBaseUrl(provider.id), "x", true);
+        RoutingConfig routing = resolveRouting(targetUrl);
+        return OnboardingLogic.isConfigured(provider.requiresKey,
+                !isBlank(prefs.getApiKey(provider.id)), routing.useProxy,
+                isBlank(routing.proxyUrl), routing.delegatedAuth);
     }
 
     public void testProxyHealth(final HealthCallback callback) {
@@ -1063,8 +1150,11 @@ public final class LlmDispatcher {
 
     /** An HTTP error answer: not retried as a network failure and never given the "proxy unreachable" hint. */
     private static final class HttpStatusException extends IOException {
-        HttpStatusException(String message) {
+        final int statusCode;
+
+        HttpStatusException(int statusCode, String message) {
             super(message);
+            this.statusCode = statusCode;
         }
     }
 
