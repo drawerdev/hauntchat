@@ -350,7 +350,9 @@ public final class OnboardingView extends ScrollView {
         }
         try {
             String url = OpenRouterAuth.buildAuthUrl(port, challenge, myState);
-            act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            // In its own task: a browser on top of ours would hide this screen when the app is reopened.
+            act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) {
             showHeadlessDialog();
         }
@@ -407,9 +409,9 @@ public final class OnboardingView extends ScrollView {
         LinearLayout card = newCard();
         addNumbered(card, 1, I18n.tr("Sign in to OpenRouter (sign up if it's your first time)",
                 "OpenRouter にログイン（初めてなら登録）"), false);
-        addNumbered(card, 2, I18n.tr("If asked to buy credits, tap \"Maybe later!\"",
-                "お金の画面が出たら「Maybe later!」を押す"), true);
-        addNumbered(card, 3, I18n.tr("Scroll down and tap \"Authorize\"", "下に送って「Authorize」を押す"), true);
+        addNumbered(card, 2, I18n.tr("If asked to buy credits, tap \"Maybe later!\" at the bottom",
+                "お金の画面が出たら、いちばん下の「Maybe later!」を押す"), true);
+        addNumbered(card, 3, I18n.tr("Scroll down and tap \"Authorize\" on the right", "下に送って、右の「Authorize」を押す"), true);
         addNumbered(card, 4, I18n.tr("Return to HauntChat", "HauntChat に戻る"), true);
         col.addView(card);
         if (resumed) {
