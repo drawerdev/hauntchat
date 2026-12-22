@@ -1,0 +1,7 @@
+Getting started is easier.
+
+* New first-run guide. Android 5 and later: sign in to OpenRouter in the browser and chat with a free model, no key to copy. Android 4.4 and older, BlackBerry 10: how to get a free Gemini key.
+* If the phone closes HauntChat during sign-in, reopen it to continue.
+* API keys change only when you tap Save.
+* Clearer message when OpenRouter's free daily limit is reached.
+* New permission (foreground service), used only during sign-in on Android 5–13.

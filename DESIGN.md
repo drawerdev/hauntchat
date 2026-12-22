@@ -125,6 +125,7 @@ Android 2.3 の `HttpURLConnection` のバッファリング遅延を回避し�
 | :--- | :--- | :--- |
 | **API / モデル** | Gemini / OpenAI / Claude / OpenRouter / Ollama 切替<br>モデル一覧取得＆検索ピッカー | プロバイダ別アダプタ ＋ `org.json`（API 1〜）<br>メモリ節約型リスト（`ViewHolder` パターン） |
 | **鍵・機密保護** | API キー・プロキシトークンの安全な保存 | API 23+：`AndroidKeyStore`（AES-GCM）暗号化保存<br>API 9〜22：難読化＋任意パスコードロック<br>`android:allowBackup="false"`（バックアップ流出防止） |
+| **最初の案内** | API 21 以降: OpenRouter にブラウザーでログインしてキーを受け取る<br>API 20 以前: Gemini のキーの取り方を案内して入力 | OAuth PKCE。戻り先は端末の中の `http://localhost:<空いた番号>/callback`（ログインの間だけ、最長 30 分）<br>途中の情報は `SecurePrefManager` に保存し、プロセスが終わっても再開<br>API 21〜33 はログインの間だけフォアグラウンドサービス |
 | **会話体験** | リアルタイム SSE ストリーミング表示 ＋ 停止<br>条件付き自動リトライ<br>Thinking（思考プロセス）折りたたみピル | `RawHttpClient`（50〜80ms スロットリング）<br>**初回チャンク前の接続/`429`/`5xx` のみ** 指数バックオフ（`400/401/403` はエラー JSON の `error.message` 等を抽出表示して即停止、SSE 途中切断時は受信済み文を保持し手動再試行） |
 | **Markdown** | 見出し（H1〜H3）、太字、斜体、引用縦線、箇条書き<br>2段構造コードブロック ＋ ワンタップコピー | 本文は `SpannableStringBuilder` ＋ 自前 `LeadingMarginSpan`（API 9 で崩れやすい `QuoteSpan` 回避）<br>**コードブロックは別 View に分離**（API 9 `ListView` の `StaticLayout` 落ち回避＋横スクロール両立） |
 | **履歴管理** | 複数スレッド管理、タイトル自動生成/編集、削除<br>会話内テキスト検索<br>Markdown / JSON エクスポート・インポート | `SQLiteOpenHelper`（API 1〜）＋ `LIKE '%...%'` 検索（日本語 FTS 非搭載対策）<br>※エクスポート対象は会話・システムプロンプトのみ（**API キー・トークン除外**）<br>API 19+：SAF（`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`）＋自前 `ContentProvider` 共有<br>API 9〜18：外部ストレージ書込（`maxSdkVersion="18"`） |
@@ -211,6 +212,7 @@ Android 2.3〜4.4（API 9〜19）の端末でも最新モデル（Gemini / Claud
    - `android:allowBackup="false"`（API 31+ 用 `android:dataExtractionRules` も設定）
    - `android:usesCleartextTraffic="true"`（※ユーザー入力の任意 LAN IP を接続可能にするため `network_security_config.xml` での一律遮断は行わず、`RawHttpClient` コードレベル検証で非ローカル HTTP を遮断）
    - `<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="18" />`
+   - `<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />`（OpenRouter のログインの間だけ使う）
 4. **APK 整合・署名**（※Gradle `signingConfigs` 利用時は自動実行、以下は手動/CI 署名および `apksigner verify` 確認時の基準）:
    - `zipalign -p 4 app-unsigned.apk app-aligned.apk`
    - `apksigner sign --min-sdk-version 9 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true ...`

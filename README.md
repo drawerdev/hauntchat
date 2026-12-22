@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3–17 / BlackBerry 10 · 0.3 MB · GPL-3.0-or-later</strong>
+  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3–17 / BlackBerry 10 · 0.4 MB · GPL-3.0-or-later</strong>
 </p>
 
 <p align="center">
@@ -39,17 +39,17 @@
 **Chat with AI on Android 2.3 to 17, with one APK.**
 
 HauntChat is a free, open-source AI chat app for old Android phones, including versions that
-official AI apps no longer install on. One 0.3 MB APK runs on every Android version from 2.3
+official AI apps no longer install on. One 0.4 MB APK runs on every Android version from 2.3
 (Gingerbread) to 17, and also on BlackBerry 10. You connect it to Google Gemini, OpenRouter, OpenAI,
 Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN, with your own API key
 (bring your own key, BYOK).
 Google Gemini connects straight from the phone on every version, with no PC.
-(Version 0.1.2, checked on real phones in December 2026.)
+(Version 0.2.0, checked on real phones in December 2026.)
 
 - Chat with Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service
   (you set the URL), or Ollama on your LAN. Bring your own API key.
 - Replies appear as they are written. You can send images (to models that support them) and text files.
-- Small enough for old phones: 0.3 MB, plain Java, no external libraries. It runs even with a 24–32 MB heap.
+- Small enough for old phones: 0.4 MB, plain Java, no external libraries. It runs even with a 24–32 MB heap.
   It does not need Google Play or Google Play services.
 - No ads, no tracking. The app only connects to the AI provider you choose, and to your own relay
   if you use one.
@@ -112,7 +112,8 @@ Leap) are untested too. If it runs on yours, please tell us. [How to use it](#bl
 #### Which phones has HauntChat been tested on?
 
 As of December 2026, on real phones: Sony Ericsson Xperia arc (Android 2.3.4), Sony Xperia acro HD
-(4.0.4), Vodafone VFD 200 (5.1), Google Pixel 6 (17) and BlackBerry Classic (BlackBerry 10.3.3).
+(4.0.4), Vodafone VFD 200 (5.1), Kyocera Qua tab 01 (5.1), Sony Xperia Z5 Compact (7.0), X Compact (8.0) and
+XZ2 (15), Google Pixel 6 (17) and BlackBerry Classic (BlackBerry 10.3.3).
 Android 3.x (Honeycomb) was checked on an emulator (3.2). [Full table](#tested-by-the-author)
 
 ### Download
@@ -123,11 +124,19 @@ Copies from anywhere else may be fake.
 
 ### Get started
 
-1. Get an API key from the AI service you want to use. Paid services bill you directly.
-2. Install the APK. On Android 2.x–4.x, download it on a PC or another phone, then copy it to the device.
-3. In Settings, choose the service, enter the key and pick a model.
+1. Install the APK. On Android 2.x–4.x, download it on a PC or another phone, then copy it to the device.
+2. Open HauntChat and follow the first-run guide:
+   - **Android 5.0 and later:** tap "Start free with OpenRouter" and sign in with your browser. There is no key
+     to copy, and a free model is chosen for you. OpenRouter sets the daily limit.
+   - **Android 4.4 and older, BlackBerry 10:** tap "Start with a free Gemini key". Create the key on another phone
+     or a PC, then enter it in HauntChat.
+3. Already have an API key? Tap "Use my own key", then choose the service, enter the key and pick a model in Settings.
+   Paid services bill you directly.
 
-With Google Gemini, that is all you need, even on Android 2.3.
+Free models may use your input for training. Don't send personal information.
+
+On a phone with very little memory (about 0.5 GB), OpenRouter's sign-up page did not finish in the browser.
+If that happens, tap "Trouble with the browser?" to sign in on another device.
 
 ### How it connects
 
@@ -222,9 +231,13 @@ What the author found in December 2026 when connecting HauntChat on Android 4.4 
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
 | Sony Ericsson Xperia arc (SO-01C) | 2.3.4 | real phone | Everything, through the relay on a PC; chat with Google Gemini over a direct connection | 2026-12 |
-| Sony Xperia acro HD (SO-03D) | 4.0.4 | real phone | Chat with Google Gemini, both through the relay on a PC and over a direct connection, the relay's proxy auth, the screen with the keyboard open | 2026-12 |
+| Sony Xperia acro HD (SO-03D) | 4.0.4 | real phone | Chat with Google Gemini, both through the relay on a PC and over a direct connection, the relay's proxy auth, the screen with the keyboard open, the first-run guide with a Gemini key | 2026-12 |
 | BlackBerry Classic (SQC100-1) | BlackBerry 10.3.3 (Android 4.3 runtime) | real phone, rooted | Direct connection: chat with Google Gemini, the model list, typing and sending with the physical keyboard | 2026-12 |
 | Vodafone VFD 200 | 5.1 | real phone | Chat (an earlier build of 0.1.0) | 2026-11 |
+| Kyocera Qua tab 01 (KYT31) | 5.1 | real tablet | First-run guide: sign-up and sign-in to OpenRouter, chat with a free model | 2026-12 |
+| Sony Xperia Z5 Compact (SO-02H) | 7.0 | real phone | First-run guide: sign-in to OpenRouter, chat with a free model | 2026-12 |
+| Sony Xperia X Compact (SO-02J) | 8.0 | real phone | First-run guide: sign-in to OpenRouter (no chat) | 2026-12 |
+| Sony Xperia XZ2 (SO-03K) | 15 (custom ROM) | real phone | First-run guide: sign-in to OpenRouter | 2026-12 |
 | Google Pixel 6 | 17 | real phone | Direct connections: chat with Google Gemini and an OpenAI-compatible service, AI-made chat titles, screen insets, the settings screen | 2026-12 |
 | Emulator | 2.3.7 | emulator | Through the relay, with a local test server instead of a real AI provider: both languages and themes, error messages, "Copy error report", the "Untested" mark | 2026-11 |
 | Emulator (tablet screen) | 3.2 | emulator | Install and start, the main screens, settings, Japanese and the light theme, the chat list; a direct connection to Google Gemini reached Google's server (a fake key was used, so there was no chat) | 2026-12 |
@@ -296,14 +309,14 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 **Android 2.3 から 17 まで、1 本の APK で AI とチャットできます。**
 
 HauntChat は、公式の AI アプリが入らなくなった古い Android でも使える、無料・オープンソースの AI チャットです。
-0.3MB の 1 本の APK が、Android 2.3（Gingerbread）から 17 までのどの版でも動き、BlackBerry 10 でも動きます。
+0.4MB の 1 本の APK が、Android 2.3（Gingerbread）から 17 までのどの版でも動き、BlackBerry 10 でも動きます。
 Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama に、自分の API キーでつなぎます（BYOK: Bring Your Own Key）。
 Google Gemini には、どの版でも端末からそのままつながり、PC は要りません。
-（版 0.1.2。2026 年 12 月に実機で確かめた時点）
+（版 0.2.0。2026 年 12 月に実機で確かめた時点）
 
 - Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。API キーは自分で用意します。
 - 返事は、書かれるそばから表示されます。画像（対応するモデルだけ）とテキストファイルも送れます。
-- 古い端末に収まる小ささ: 0.3MB、Java だけ、外部のライブラリなし。ヒープ 24〜32MB の端末でも動きます。
+- 古い端末に収まる小ささ: 0.4MB、Java だけ、外部のライブラリなし。ヒープ 24〜32MB の端末でも動きます。
   Google Play も Google Play 開発者サービスも要りません。
 - 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば自分の中継だけです。
 - パスコードロック、暗い表示と明るい表示、会話の履歴の書き出しと読み込み（API キーは書き出しません）。英語と日本語。
@@ -349,7 +362,7 @@ Google Gemini なら、どの版でも要りません。PC が要るのは、And
 
 #### HauntChat はどの端末で確かめましたか？
 
-2026 年 12 月の時点で、実機は Sony Ericsson Xperia arc（Android 2.3.4）・Sony Xperia acro HD（4.0.4）・Vodafone VFD 200（5.1）・Google Pixel 6（17）・BlackBerry Classic（BlackBerry 10.3.3）です。
+2026 年 12 月の時点で、実機は Sony Ericsson Xperia arc（Android 2.3.4）・Sony Xperia acro HD（4.0.4）・Vodafone VFD 200（5.1）・Kyocera Qua tab 01（5.1）・Sony Xperia Z5 Compact（7.0）・Xperia X Compact（8.0）・Xperia XZ2（15）・Google Pixel 6（17）・BlackBerry Classic（BlackBerry 10.3.3）です。
 Android 3.x（Honeycomb）は、エミュレーター（3.2）で確かめました。[表を見る](#作者が確かめた範囲)
 
 ### 入手
@@ -360,11 +373,16 @@ Android 3.x（Honeycomb）は、エミュレーター（3.2）で確かめまし
 
 ### 始め方
 
-1. 使いたい AI の会社で、API キーを用意します。有料の会社の料金は、その会社から直接請求されます。
-2. APK を入れます。Android 2.x〜4.x では、PC や別のスマホで保存してから、端末へ送ってください。
-3. 「設定」で会社を選び、キーを入れて、モデルを選びます。
+1. APK を入れます。Android 2.x〜4.x では、PC や別のスマホで保存してから、端末へ送ってください。
+2. HauntChat を開き、最初の案内のとおりに進めます。
+   - **Android 5.0 以降**: 「OpenRouter で無料で始める」を押し、ブラウザーでログインします。キーを写す必要はなく、無料のモデルが自動で選ばれます。1 日の上限は OpenRouter が決めます。
+   - **Android 4.4 以前と BlackBerry 10**: 「Gemini の無料キーで始める」を押します。キーは別のスマホか PC で作り、HauntChat に入れます。
+3. API キーを持っているなら、「自分のキーを使う」を押し、「設定」で会社を選び、キーを入れて、モデルを選びます。有料の会社の料金は、その会社から直接請求されます。
 
-Google Gemini なら、Android 2.3 でもこれだけで使えます。
+無料のモデルは、入力を学習に使うことがあります。個人の情報は送らないでください。
+
+メモリーがとても少ない端末（約 0.5 GB）では、OpenRouter の登録のページがブラウザーで最後まで進みませんでした。
+そのときは「ブラウザーでうまくいかないとき」を押し、別の機器でログインしてください。
 
 ### つなぎ方
 
@@ -449,9 +467,13 @@ Android 4.4 以前で HauntChat をつないだときの、2026 年 12 月に作
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
 | Sony Ericsson Xperia arc（SO-01C） | 2.3.4 | 実機 | 一通り（PC の中継を通して）、直接の接続での Google Gemini との会話 | 2026-12 |
-| Sony Xperia acro HD（SO-03D） | 4.0.4 | 実機 | Google Gemini での会話（PC の中継を通した接続と、直接の接続）、中継の代理認証、キーボードが出たときの画面 | 2026-12 |
+| Sony Xperia acro HD（SO-03D） | 4.0.4 | 実機 | Google Gemini での会話（PC の中継を通した接続と、直接の接続）、中継の代理認証、キーボードが出たときの画面、最初の案内から Gemini のキーで会話 | 2026-12 |
 | BlackBerry Classic（SQC100-1） | BlackBerry 10.3.3（Android 4.3 のランタイム） | 実機（root 化） | 直接の接続: Google Gemini での会話、モデルの一覧、物理キーボードでの入力と送信 | 2026-12 |
 | Vodafone VFD 200 | 5.1 | 実機 | 会話（0.1.0 の前のビルド） | 2026-11 |
+| Kyocera Qua tab 01（KYT31） | 5.1 | 実機（タブレット） | 最初の案内: OpenRouter の登録とログイン、無料のモデルでの会話 | 2026-12 |
+| Sony Xperia Z5 Compact（SO-02H） | 7.0 | 実機 | 最初の案内: OpenRouter のログイン、無料のモデルでの会話 | 2026-12 |
+| Sony Xperia X Compact（SO-02J） | 8.0 | 実機 | 最初の案内: OpenRouter のログイン（会話はしていない） | 2026-12 |
+| Sony Xperia XZ2（SO-03K） | 15（カスタム ROM） | 実機 | 最初の案内: OpenRouter のログイン | 2026-12 |
 | Google Pixel 6 | 17 | 実機 | 直接の接続: Google Gemini と OpenAI 互換のサービスでの会話、AI で会話の題を作る、画面の収まり、設定の画面 | 2026-12 |
 | エミュレーター | 2.3.7 | エミュレーター | 中継を通し、本物の AI の会社の代わりに手元の試験用のサーバーで: 日本語と英語・暗い表示と明るい表示、エラーの知らせ、「エラー報告をコピー」、「未確認」の印 | 2026-11 |
 | エミュレーター（タブレットの画面） | 3.2 | エミュレーター | 入れる・起動・主な画面・設定・日本語と明るい表示・会話の一覧。直接の接続で Google Gemini のサーバーまで届いた（作り物のキーを使ったので、会話はしていない） | 2026-12 |
