@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -55,14 +56,31 @@ public final class CallbackServer {
         }
     }
 
-    /** Starts listening with a 5 minute timeout. Returns the port. */
+    /** Starts listening with a 30 minute timeout. Returns the port. */
     public int start() throws IOException {
-        return start(10L * 60L * 1000L);
+        return start(30L * 60L * 1000L);
     }
 
     /** Binds 127.0.0.1 on a free port, starts a daemon thread and returns the port. */
-    public int start(final long timeoutMs) throws IOException {
-        final ServerSocket ss = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+    public int start(long timeoutMs) throws IOException {
+        return start(0, timeoutMs);
+    }
+
+    /** Like {@link #start(long)} on the given port; 0 means any free port. */
+    public int start(int port, final long timeoutMs) throws IOException {
+        final ServerSocket ss = new ServerSocket();
+        try {
+            // Lets the same port be bound again soon after the old process died.
+            ss.setReuseAddress(true);
+            ss.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 1);
+        } catch (IOException e) {
+            try {
+                ss.close();
+            } catch (IOException ignored) {
+                // nothing to do
+            }
+            throw e;
+        }
         synchronized (lock) {
             serverSocket = ss;
         }

@@ -1221,8 +1221,13 @@ public class MainActivity extends Activity {
         boolean done = prefs.isOnboardingDone();
         if (OnboardingLogic.shouldShowOnboarding(done, configured, anyKey)) {
             showOnboarding();
-        } else if (!done && (configured || anyKey)) {
-            prefs.setOnboardingDone(true);
+        } else {
+            // Leave nothing stale from an interrupted sign-in behind.
+            prefs.clearPendingOpenRouterLogin();
+            SignInService.stop(this);
+            if (!done && (configured || anyKey)) {
+                prefs.setOnboardingDone(true);
+            }
         }
     }
 
@@ -1281,6 +1286,7 @@ public class MainActivity extends Activity {
         onboardingView.setHostResumed(activityResumed);
         appRoot.addView(onboardingView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        onboardingView.resumeIfPending();
         // The message box under the welcome may already hold the focus (physical keyboard).
         promptInput.clearFocus();
         ThemeTokens.hideSoftKeyboard(promptInput);

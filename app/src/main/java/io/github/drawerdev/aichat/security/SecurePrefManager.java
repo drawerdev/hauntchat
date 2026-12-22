@@ -35,6 +35,10 @@ public final class SecurePrefManager {
     private static final String KEY_ACTIVE_PROVIDER_ID = "active_provider_id";
     private static final String KEY_ACTIVE_MODEL_ID = "active_model_id";
     private static final String KEY_PROXY_MODE = "proxy_mode";
+    private static final String KEY_PENDING_LOGIN_VERIFIER = "pending_login_verifier";
+    private static final String KEY_PENDING_LOGIN_STATE = "pending_login_state";
+    private static final String KEY_PENDING_LOGIN_PORT = "pending_login_port";
+    private static final String KEY_PENDING_LOGIN_STARTED_AT = "pending_login_started_at";
     private static final String KEY_PROXY_URL = "proxy_url";
     private static final String KEY_PROXY_TOKEN = "proxy_token";
     private static final String KEY_PROXY_DELEGATED_AUTH = "proxy_delegated_auth";
@@ -258,6 +262,75 @@ public final class SecurePrefManager {
 
     public void setAiTitleEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_AI_TITLES, enabled).apply();
+    }
+
+    /** Saves a sign-in in progress. Written at once (commit), before the browser opens. */
+    public boolean savePendingOpenRouterLogin(String verifier, String state, int port, long startedAtMs) {
+        synchronized (LOCK) {
+            try {
+                if (isLocked()) {
+                    return false;
+                }
+                return prefs.edit()
+                        .putString(KEY_PENDING_LOGIN_VERIFIER, encryptPlainValue(verifier))
+                        .putString(KEY_PENDING_LOGIN_STATE, encryptPlainValue(state))
+                        .putInt(KEY_PENDING_LOGIN_PORT, port)
+                        .putLong(KEY_PENDING_LOGIN_STARTED_AT, startedAtMs)
+                        .commit();
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    public String getPendingLoginVerifier() {
+        try {
+            return readSecret(KEY_PENDING_LOGIN_VERIFIER);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public String getPendingLoginState() {
+        try {
+            return readSecret(KEY_PENDING_LOGIN_STATE);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public int getPendingLoginPort() {
+        try {
+            return isLocked() ? 0 : prefs.getInt(KEY_PENDING_LOGIN_PORT, 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** System.currentTimeMillis() of the first start; 0 when none. */
+    public long getPendingLoginStartedAt() {
+        try {
+            return isLocked() ? 0L : prefs.getLong(KEY_PENDING_LOGIN_STARTED_AT, 0L);
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    public void clearPendingOpenRouterLogin() {
+        try {
+            if (!prefs.contains(KEY_PENDING_LOGIN_VERIFIER) && !prefs.contains(KEY_PENDING_LOGIN_STATE)
+                    && !prefs.contains(KEY_PENDING_LOGIN_PORT) && !prefs.contains(KEY_PENDING_LOGIN_STARTED_AT)) {
+                return; // nothing saved: no write on every start
+            }
+            prefs.edit()
+                    .remove(KEY_PENDING_LOGIN_VERIFIER)
+                    .remove(KEY_PENDING_LOGIN_STATE)
+                    .remove(KEY_PENDING_LOGIN_PORT)
+                    .remove(KEY_PENDING_LOGIN_STARTED_AT)
+                    .commit();
+        } catch (Exception ignored) {
+            // Never crash the sign-in over this.
+        }
     }
 
     public boolean isOnboardingDone() {

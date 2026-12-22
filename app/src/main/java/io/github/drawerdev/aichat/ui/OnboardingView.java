@@ -28,6 +28,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import io.github.drawerdev.aichat.SignInService;
 import io.github.drawerdev.aichat.compat.ClipboardHelper;
 import io.github.drawerdev.aichat.model.ProviderType;
 import io.github.drawerdev.aichat.net.LlmDispatcher;
@@ -65,7 +66,8 @@ public final class OnboardingView extends ScrollView {
     }
 
     private static final String RETURN_URL = "io.github.drawerdev.aichat://return";
-    private static final long CALLBACK_TIMEOUT_MS = 10L * 60L * 1000L;
+    /** How long the loopback receiver waits; new accounts can take a while to sign up. */
+    private static final long CALLBACK_TIMEOUT_MS = 30L * 60L * 1000L;
     private static final int MAX_CONTENT_DP = 420;
 
     private final Activity act;
@@ -121,7 +123,7 @@ public final class OnboardingView extends ScrollView {
         holder = new FrameLayout(activity);
         addView(holder, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        showWelcome();
+        showWelcome(null);
     }
 
     public boolean isOnStep2() {
@@ -160,7 +162,47 @@ public final class OnboardingView extends ScrollView {
             exchange(c);
         } else if (d == OnboardingLogic.EXCHANGE_EXPIRED) {
             pendingCode = null;
+            endLogin();
             setStatus(timedOutText());
+        }
+    }
+
+    /** Picks up a sign-in that was in progress when the process ended. Call once, after adding the view. */
+    public void resumeIfPending() {
+        if (gemini || step != 1) {
+            return;
+        }
+        String v = prefs.getPendingLoginVerifier();
+        String s = prefs.getPendingLoginState();
+        int port = prefs.getPendingLoginPort();
+        long started = prefs.getPendingLoginStartedAt();
+        String key = prefs.getApiKey(OnboardingLogic.OPENROUTER_PROVIDER_ID);
+        boolean hasKey = key != null && key.length() > 0;
+        switch (OnboardingLogic.resumeDecision(hasKey, v, s, port, started, System.currentTimeMillis())) {
+            case OnboardingLogic.RESUME_CLEAR:
+                prefs.clearPendingOpenRouterLogin();
+                break;
+            case OnboardingLogic.RESUME_EXPIRED:
+                prefs.clearPendingOpenRouterLogin();
+                showWelcome(timedOutText());
+                break;
+            case OnboardingLogic.RESUME_OK:
+                attempt++;
+                pendingCode = null;
+                verifier = v;
+                oauthState = s;
+                challenge = Pkce.codeChallengeS256(v);
+                if (startReceiver(port) < 0) {
+                    endLogin();
+                    showWelcome(timedOutText());
+                    return;
+                }
+                SignInService.start(act);
+                // The browser is already open on its failed redirect; do not open it again.
+                showOpenRouterStep(true);
+                break;
+            default:
+                break;
         }
     }
 
@@ -174,13 +216,15 @@ public final class OnboardingView extends ScrollView {
         pendingCode = null;
         attempt++;
         stopServer();
+        // The saved sign-in stays: the screen may come back.
+        SignInService.stop(act);
         dismissHeadless();
         main.removeCallbacksAndMessages(null);
     }
 
     // ---- Step 1 ----
 
-    private void showWelcome() {
+    private void showWelcome(String notice) {
         waiting = WAIT_NONE;
         pendingCode = null;
         boolean wasStep2 = step == 2;
@@ -233,6 +277,10 @@ public final class OnboardingView extends ScrollView {
             card.addView(row);
         }
         col.addView(card);
+        if (notice != null) {
+            addStatusView(col);
+            setStatus(notice);
+        }
 
         TextView primary = primaryButton(gemini
                 ? I18n.tr("Start with a free Gemini key", "Gemini の無料キーで始める")
@@ -286,12 +334,33 @@ public final class OnboardingView extends ScrollView {
         verifier = Pkce.newCodeVerifier(random);
         oauthState = Pkce.newState(random);
         challenge = Pkce.codeChallengeS256(verifier);
-        final int myAttempt = attempt;
         final String myState = oauthState;
 
-        int port = -1;
+        int port = startReceiver(0);
+        if (port > 0) {
+            prefs.savePendingOpenRouterLogin(verifier, oauthState, port, System.currentTimeMillis());
+        }
+        SignInService.start(act);
+
+        showOpenRouterStep(false);
+        if (port < 0) {
+            // No local receiver: the paste-the-code way still works.
+            showHeadlessDialog();
+            return;
+        }
         try {
-            CallbackServer s = new CallbackServer(myState, new CallbackServer.Listener() {
+            String url = OpenRouterAuth.buildAuthUrl(port, challenge, myState);
+            act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            showHeadlessDialog();
+        }
+    }
+
+    /** Starts the local receiver for the current attempt; returns its port, or -1 when it can't. */
+    private int startReceiver(int port) {
+        final int myAttempt = attempt;
+        try {
+            CallbackServer s = new CallbackServer(oauthState, new CallbackServer.Listener() {
                 @Override
                 public void onCode(final String code) {
                     main.post(new Runnable() {
@@ -308,35 +377,23 @@ public final class OnboardingView extends ScrollView {
                         @Override
                         public void run() {
                             if (!destroyed && step == 2 && attempt == myAttempt) {
-                                stopServer();
+                                endLogin();
                                 setStatus(timedOutText());
                             }
                         }
                     });
                 }
             }, returnPageHtml());
-            port = s.start(CALLBACK_TIMEOUT_MS);
+            int bound = s.start(port, CALLBACK_TIMEOUT_MS);
             server = s;
+            return bound;
         } catch (IOException e) {
             server = null;
-            port = -1;
-        }
-
-        showOpenRouterStep();
-        if (port < 0) {
-            // No local receiver: the paste-the-code way still works.
-            showHeadlessDialog();
-            return;
-        }
-        try {
-            String url = OpenRouterAuth.buildAuthUrl(port, challenge, myState);
-            act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (Exception e) {
-            showHeadlessDialog();
+            return -1;
         }
     }
 
-    private void showOpenRouterStep() {
+    private void showOpenRouterStep(boolean resumed) {
         boolean wasStep1 = step == 1;
         step = 2;
         LinearLayout col = newColumn();
@@ -350,9 +407,16 @@ public final class OnboardingView extends ScrollView {
         LinearLayout card = newCard();
         addNumbered(card, 1, I18n.tr("Sign in to OpenRouter (sign up if it's your first time)",
                 "OpenRouter にログイン（初めてなら登録）"), false);
-        addNumbered(card, 2, I18n.tr("Tap \"Authorize\"", "「Authorize」を押す"), true);
-        addNumbered(card, 3, I18n.tr("Return to HauntChat", "HauntChat に戻る"), true);
+        addNumbered(card, 2, I18n.tr("If asked to buy credits, tap \"Maybe later!\"",
+                "お金の画面が出たら「Maybe later!」を押す"), true);
+        addNumbered(card, 3, I18n.tr("Scroll down and tap \"Authorize\"", "下に送って「Authorize」を押す"), true);
+        addNumbered(card, 4, I18n.tr("Return to HauntChat", "HauntChat に戻る"), true);
         col.addView(card);
+        if (resumed) {
+            col.addView(text(I18n.tr("In the browser, tap \"Try again\" or reload the page.",
+                    "ブラウザーで「再試行」を押すか、ページを読み込み直してください"),
+                    14, theme.text, true, Gravity.CENTER, 0, 14, 0, 0));
+        }
 
         addStatusView(col);
 
@@ -420,12 +484,15 @@ public final class OnboardingView extends ScrollView {
                             verifier = null;
                             oauthState = null;
                             challenge = null;
+                            endLogin();
                             prefs.setApiKey(OnboardingLogic.OPENROUTER_PROVIDER_ID, r.key);
                             waiting = WAIT_MODEL;
                             host.onOpenRouterReady();
                         } else {
                             waiting = WAIT_NONE;
-                            showOpenRouterStep();
+                            endLogin();
+                            // The receiver is closed now, so the "reload the page" line would mislead.
+                            showOpenRouterStep(false);
                             String d = OpenRouterAuth.failureDetail(r.httpStatus, r.reason);
                             String n = d != null ? I18n.tr(" (" + d + ")", "（" + d + "）") : "";
                             setStatus(I18n.tr("Couldn't confirm the sign-in" + n + ". Please try again.",
@@ -442,13 +509,13 @@ public final class OnboardingView extends ScrollView {
     private void cancelStep2() {
         attempt++;
         pendingCode = null;
-        stopServer();
+        endLogin();
         dismissHeadless();
         verifier = null;
         oauthState = null;
         challenge = null;
         waiting = WAIT_NONE;
-        showWelcome();
+        showWelcome(null);
     }
 
     /** The "please wait" screen shown while the key is fetched or checked. */
@@ -496,6 +563,13 @@ public final class OnboardingView extends ScrollView {
             waiting = WAIT_NONE;
             cancelStep2();
         }
+    }
+
+    /** The sign-in is over: close the receiver and the service, and forget what was saved. */
+    private void endLogin() {
+        stopServer();
+        SignInService.stop(act);
+        prefs.clearPendingOpenRouterLogin();
     }
 
     private void stopServer() {

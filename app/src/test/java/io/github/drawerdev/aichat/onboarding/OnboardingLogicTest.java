@@ -209,4 +209,37 @@ public class OnboardingLogicTest {
         assertEquals("Summarize", OnboardingLogic.starterPreview("Summarize"));
         assertEquals("", OnboardingLogic.starterPreview(null));
     }
+
+    @Test
+    public void loginServiceOnlyOn5To13() {
+        assertFalse(OnboardingLogic.useLoginService(20));
+        assertTrue(OnboardingLogic.useLoginService(21));
+        assertTrue(OnboardingLogic.useLoginService(24));
+        assertTrue(OnboardingLogic.useLoginService(33));
+        assertFalse(OnboardingLogic.useLoginService(34));
+        assertFalse(OnboardingLogic.useLoginService(36));
+    }
+
+    private static int resume(boolean hasKey, String v, String s, int port, long started, long now) {
+        return OnboardingLogic.resumeDecision(hasKey, v, s, port, started, now);
+    }
+
+    @Test
+    public void resumeDecisionRules() {
+        long t = 1000000L;
+        long window = OnboardingLogic.LOGIN_RESUME_WINDOW_MS;
+        assertEquals(OnboardingLogic.RESUME_NONE, resume(false, "", "", 0, 0, t));
+        assertEquals(OnboardingLogic.RESUME_NONE, resume(false, null, null, 0, 0, t));
+        assertEquals(OnboardingLogic.RESUME_NONE, resume(true, "", "", 0, 0, t));
+        assertEquals(OnboardingLogic.RESUME_CLEAR, resume(true, "v", "s", 5000, t, t));
+        assertEquals(OnboardingLogic.RESUME_CLEAR, resume(false, "", "s", 5000, t, t));
+        assertEquals(OnboardingLogic.RESUME_CLEAR, resume(false, "v", "", 5000, t, t));
+        assertEquals(OnboardingLogic.RESUME_CLEAR, resume(false, "v", "s", 0, t, t));
+        assertEquals(OnboardingLogic.RESUME_CLEAR, resume(false, "v", "s", 70000, t, t));
+        assertEquals(OnboardingLogic.RESUME_CLEAR, resume(false, "v", "s", 5000, 0, t));
+        assertEquals(OnboardingLogic.RESUME_EXPIRED, resume(false, "v", "s", 5000, t, t - 1));
+        assertEquals(OnboardingLogic.RESUME_OK, resume(false, "v", "s", 5000, t, t));
+        assertEquals(OnboardingLogic.RESUME_OK, resume(false, "v", "s", 5000, t, t + window));
+        assertEquals(OnboardingLogic.RESUME_EXPIRED, resume(false, "v", "s", 5000, t, t + window + 1));
+    }
 }

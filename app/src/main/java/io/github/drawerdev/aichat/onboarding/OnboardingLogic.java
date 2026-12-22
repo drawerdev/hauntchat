@@ -21,7 +21,38 @@ public final class OnboardingLogic {
     public static final int EXCHANGE_WAIT = 1;
     public static final int EXCHANGE_EXPIRED = 2;
 
+    public static final long LOGIN_RESUME_WINDOW_MS = 30L * 60L * 1000L;
+    public static final int RESUME_NONE = 0;     // nothing saved
+    public static final int RESUME_OK = 1;       // continue on step 2
+    public static final int RESUME_CLEAR = 2;    // drop what was saved, show step 1 quietly
+    public static final int RESUME_EXPIRED = 3;  // drop it, show step 1 with the timed-out line
+
     private OnboardingLogic() {}
+
+    /** Android 5.0–13 only: from 14 a foreground service needs a declared type; 15 works without it. */
+    public static boolean useLoginService(int sdkInt) {
+        return sdkInt >= 21 && sdkInt <= 33;
+    }
+
+    /** What to do with a sign-in saved before the process ended. Times are System.currentTimeMillis(). */
+    public static int resumeDecision(boolean hasOpenRouterKey, String verifier, String state, int port,
+                                     long startedAtMs, long nowMs) {
+        boolean noVerifier = verifier == null || verifier.length() == 0;
+        boolean noState = state == null || state.length() == 0;
+        if (noVerifier && noState && port <= 0 && startedAtMs <= 0) {
+            return RESUME_NONE;
+        }
+        if (hasOpenRouterKey) {
+            return RESUME_CLEAR;
+        }
+        if (noVerifier || noState || port < 1 || port > 65535 || startedAtMs <= 0) {
+            return RESUME_CLEAR;
+        }
+        if (nowMs < startedAtMs || nowMs - startedAtMs > LOGIN_RESUME_WINDOW_MS) {
+            return RESUME_EXPIRED;
+        }
+        return RESUME_OK;
+    }
 
     /** receivedAtMs and nowMs come from SystemClock.elapsedRealtime(). */
     public static int exchangeDecision(boolean appInFront, long receivedAtMs, long nowMs) {

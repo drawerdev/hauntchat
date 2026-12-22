@@ -121,4 +121,49 @@ public class CallbackServerTest {
         assertTrue(timedOut.await(5, TimeUnit.SECONDS));
         server.stop();
     }
+
+    private static CallbackServer quietServer() {
+        return new CallbackServer("S", new CallbackServer.Listener() {
+            @Override
+            public void onCode(String c) {
+            }
+
+            @Override
+            public void onTimeout() {
+            }
+        });
+    }
+
+    @Test
+    public void samePortCanBeBoundAgainAfterStop() throws Exception {
+        CallbackServer first = quietServer();
+        int port = first.start(0, 5000);
+        first.stop();
+        // Give the accept thread time to let go of the closed socket.
+        Thread.sleep(700);
+        CallbackServer second = quietServer();
+        try {
+            assertEquals(port, second.start(port, 5000));
+        } finally {
+            second.stop();
+        }
+    }
+
+    @Test
+    public void heldPortCannotBeBoundTwice() throws Exception {
+        CallbackServer first = quietServer();
+        CallbackServer second = quietServer();
+        try {
+            int port = first.start(0, 5000);
+            try {
+                second.start(port, 5000);
+                throw new AssertionError("port is in use");
+            } catch (java.io.IOException expected) {
+                // as wanted
+            }
+        } finally {
+            first.stop();
+            second.stop();
+        }
+    }
 }
