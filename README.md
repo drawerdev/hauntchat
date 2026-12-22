@@ -176,6 +176,7 @@ HauntChat runs on Android 2.3, 3.x, 4.0, 4.1, 4.2, 4.3, 4.4, 5, 6, 7, 8, 9, 10, 
 | Permission | Why |
 |---|---|
 | `android.permission.INTERNET` | To send your messages to the AI provider you chose (or to your relay) and receive the replies. |
+| `android.permission.FOREGROUND_SERVICE` | To keep the app running while you sign in to OpenRouter in the browser (Android 5.0–13). It stops when the sign-in ends. |
 | `android.permission.WRITE_EXTERNAL_STORAGE` (Android 4.3 and older only) | To save exported chat history to the Downloads folder. Not requested on Android 4.4 and later. |
 
 ### Providers and the "Untested" mark
@@ -409,6 +410,7 @@ HauntChat は、Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8�
 | 権限 | 使う理由 |
 |---|---|
 | `android.permission.INTERNET` | 選んだ AI の会社（か中継）へメッセージを送り、返事を受け取るため。 |
+| `android.permission.FOREGROUND_SERVICE` | ブラウザーで OpenRouter にログインしている間、アプリが終わらされないようにするため（Android 5.0〜13）。ログインが終わると止まります。 |
 | `android.permission.WRITE_EXTERNAL_STORAGE`（Android 4.3 以前だけ） | 書き出した会話の履歴を「Download」フォルダに保存するため。Android 4.4 以降では求めません。 |
 
 ### つなげる会社と「未確認」の印
