@@ -5,8 +5,8 @@
 <h1 align="center">HauntChat</h1>
 
 <p align="center">
-  AI chat for old Android phones. Bring your own key.<br>
-  古い Android で使える AI チャット。キーは自分で用意します。
+  AI chat for old Android phones. Start free, or bring your own key.<br>
+  古い Android で使える AI チャット。無料で始められます。自分のキーも使えます。
 </p>
 
 <p align="center">
@@ -40,14 +40,21 @@
 
 HauntChat is a free, open-source AI chat app for old Android phones, including versions that
 official AI apps no longer install on. One 0.4 MB APK runs on every Android version from 2.3
-(Gingerbread) to 17, and also on BlackBerry 10. You connect it to Google Gemini, OpenRouter, OpenAI,
-Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN, with your own API key
-(bring your own key, BYOK).
+(Gingerbread) to 17, and also on BlackBerry 10.
+
+You can start for free, with the free tier of an outside AI service. On Android 5.0 and later, sign in to
+OpenRouter in your browser: there is no key
+to copy, and a free model is chosen for you. On Android 4.4 and older, and on BlackBerry 10, the first-run
+guide shows how to create a free Gemini key on another phone or a PC. The services set the limits, and free
+models may use your input for training or to improve their products, so don't send personal information.
+
+If you already have an API key, bring your own key (BYOK) for Google Gemini, OpenRouter, OpenAI,
+Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN.
 Google Gemini connects straight from the phone on every version, with no PC.
 (Version 0.2.0, checked on real phones in December 2026.)
 
 - Chat with Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service
-  (you set the URL), or Ollama on your LAN. Bring your own API key.
+  (you set the URL), or Ollama on your LAN.
 - Replies appear as they are written. You can send images (to models that support them) and text files.
 - Small enough for old phones: 0.4 MB, plain Java, no external libraries. It runs even with a 24–32 MB heap.
   It does not need Google Play or Google Play services.
@@ -56,7 +63,37 @@ Google Gemini connects straight from the phone on every version, with no PC.
 - Passcode lock, dark and light themes, export and import of chat history (API keys are never exported).
   English and Japanese.
 
+### Download
+
+Get it from <https://drawerdev.github.io/hauntchat/> or this repository's Releases.
+Each release lists the APK's SHA-256 and the signing certificate's SHA-256 fingerprint.
+Copies from anywhere else may be fake.
+
+### Get started
+
+1. Install the APK. On Android 2.x–4.x, download it on a PC or another phone, then copy it to the device.
+2. Open HauntChat and follow the first-run guide:
+   - **Android 5.0 and later:** tap "Start free with OpenRouter" and sign in with your browser. There is no key
+     to copy, and a free model is chosen for you. OpenRouter is an outside service, not part of HauntChat;
+     the free tier and its daily limit are OpenRouter's.
+   - **Android 4.4 and older, BlackBerry 10:** tap "Start with a free Gemini key". Create the key on another phone
+     or a PC, then enter it in HauntChat.
+3. Already have an API key? Tap "Use my own key", then choose the service, enter the key and pick a model in Settings.
+   Paid services bill you directly.
+
+Free models may use your input for training. Don't send personal information.
+
+On a phone with very little memory (about 0.5 GB), OpenRouter's sign-up page did not finish in the browser.
+If that happens, tap "Trouble with the browser?" to sign in on another device.
+
 ### Common questions
+
+#### Do I need an API key to use HauntChat?
+
+You do not have to prepare one on Android 5.0 and later. Sign in to OpenRouter in your browser from the
+first-run guide; you need an OpenRouter account. HauntChat then receives a key for your account, so there is
+nothing to copy, and picks a free model. On Android 4.4 and older, and on BlackBerry 10, you create a free
+Gemini key on another phone or a PC and enter it in HauntChat. If you already have an API key, you can use it.
 
 #### Can I use AI chat on Android 4.4 KitKat, 4.0 or 2.3?
 
@@ -92,14 +129,24 @@ Anthropic Claude or OpenRouter on Android 4.4 and older. The relay needs only Py
 
 #### Is HauntChat free?
 
-The app is free, with no ads and no in-app purchases. If the AI service charges for API use, it bills
-you directly; some services have a free tier. Check their current prices.
+The app is free, with no ads and no in-app purchases. The free AI use is not part of HauntChat: it is the free
+tier of an outside service, OpenRouter (Android 5.0 and later) or Google Gemini. That service sets the limit and
+can change it, and the free models change too. When you reach the limit, you have to wait until the service lets
+you use it again. OpenRouter may offer to sell you credits; you do not need them to start, and HauntChat gets none
+of that money. If you use a paid model or a paid API key, that company bills you directly.
 
 #### Is my API key safe?
 
-The key is sent only to the AI service you chose (or to your own relay). On Android 5.1 and older it is
+The key is sent only to the AI service you chose (or to your own relay). The key that HauntChat receives when you
+sign in to OpenRouter is stored only on the phone, like a key you enter. On Android 5.1 and older it is
 only obfuscated on the phone, and on Android 2.3–4.0 the direct connection uses TLS 1.0. Use a
 dedicated key with a spending limit. [Details](#api-keys-please-read)
+
+#### How do I remove the OpenRouter key?
+
+In HauntChat, open Settings, change the API key of OpenRouter to empty and tap Save. That removes it from the phone
+only. To stop the key itself, delete it on OpenRouter's website, on the API keys page (openrouter.ai/settings/keys).
+Do this if you lose the phone or give it away.
 
 #### Does HauntChat run on BlackBerry 10? Do I need root?
 
@@ -115,28 +162,6 @@ As of December 2026, on real phones: Sony Ericsson Xperia arc (Android 2.3.4), S
 (4.0.4), Vodafone VFD 200 (5.1), Kyocera Qua tab 01 (5.1), Sony Xperia Z5 Compact (7.0), X Compact (8.0) and
 XZ2 (15), Google Pixel 6 (17) and BlackBerry Classic (BlackBerry 10.3.3).
 Android 3.x (Honeycomb) was checked on an emulator (3.2). [Full table](#tested-by-the-author)
-
-### Download
-
-Get it from <https://drawerdev.github.io/hauntchat/> or this repository's Releases.
-Each release lists the APK's SHA-256 and the signing certificate's SHA-256 fingerprint.
-Copies from anywhere else may be fake.
-
-### Get started
-
-1. Install the APK. On Android 2.x–4.x, download it on a PC or another phone, then copy it to the device.
-2. Open HauntChat and follow the first-run guide:
-   - **Android 5.0 and later:** tap "Start free with OpenRouter" and sign in with your browser. There is no key
-     to copy, and a free model is chosen for you. OpenRouter sets the daily limit.
-   - **Android 4.4 and older, BlackBerry 10:** tap "Start with a free Gemini key". Create the key on another phone
-     or a PC, then enter it in HauntChat.
-3. Already have an API key? Tap "Use my own key", then choose the service, enter the key and pick a model in Settings.
-   Paid services bill you directly.
-
-Free models may use your input for training. Don't send personal information.
-
-On a phone with very little memory (about 0.5 GB), OpenRouter's sign-up page did not finish in the browser.
-If that happens, tap "Trouble with the browser?" to sign in on another device.
 
 ### How it connects
 
@@ -310,18 +335,46 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 
 HauntChat は、公式の AI アプリが入らなくなった古い Android でも使える、無料・オープンソースの AI チャットです。
 0.4MB の 1 本の APK が、Android 2.3（Gingerbread）から 17 までのどの版でも動き、BlackBerry 10 でも動きます。
-Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama に、自分の API キーでつなぎます（BYOK: Bring Your Own Key）。
+
+外部の AI サービスの無料枠を使って、無料で始められます。Android 5.0 以降は、ブラウザーで OpenRouter にログインします。キーを写す必要はなく、無料のモデルが自動で選ばれます。Android 4.4 以前と BlackBerry 10 では、別のスマホか PC で Gemini の無料のキーを作る方法を、最初の案内で示します。
+使える回数の上限は、それぞれの会社が決めます。無料のモデルは、入力を学習や製品の改善に使うことがあるので、個人の情報は送らないでください。
+
+API キーを持っているなら、自分のキー（BYOK: Bring Your Own Key）で Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama につなげます。
 Google Gemini には、どの版でも端末からそのままつながり、PC は要りません。
 （版 0.2.0。2026 年 12 月に実機で確かめた時点）
 
-- Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。API キーは自分で用意します。
+- Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。
 - 返事は、書かれるそばから表示されます。画像（対応するモデルだけ）とテキストファイルも送れます。
 - 古い端末に収まる小ささ: 0.4MB、Java だけ、外部のライブラリなし。ヒープ 24〜32MB の端末でも動きます。
   Google Play も Google Play 開発者サービスも要りません。
 - 広告・追跡なし。通信するのは、選んだ AI の会社と、使っていれば自分の中継だけです。
 - パスコードロック、暗い表示と明るい表示、会話の履歴の書き出しと読み込み（API キーは書き出しません）。英語と日本語。
 
+### 入手
+
+<https://drawerdev.github.io/ja/hauntchat/> か、このリポジトリの Releases から入れてください。
+各リリースに、APK の SHA-256 と、署名の証明書の指紋（SHA-256）を載せています。
+ほかの場所から入れたものは、偽物の可能性があります。
+
+### 始め方
+
+1. APK を入れます。Android 2.x〜4.x では、PC や別のスマホで保存してから、端末へ送ってください。
+2. HauntChat を開き、最初の案内のとおりに進めます。
+   - **Android 5.0 以降**: 「OpenRouter で無料で始める」を押し、ブラウザーでログインします。キーを写す必要はなく、無料のモデルが自動で選ばれます。OpenRouter は HauntChat とは別の、外部のサービスです。無料枠も 1 日の上限も OpenRouter の物です。
+   - **Android 4.4 以前と BlackBerry 10**: 「Gemini の無料キーで始める」を押します。キーは別のスマホか PC で作り、HauntChat に入れます。
+3. API キーを持っているなら、「自分のキーを使う」を押し、「設定」で会社を選び、キーを入れて、モデルを選びます。有料の会社の料金は、その会社から直接請求されます。
+
+無料のモデルは、入力を学習に使うことがあります。個人の情報は送らないでください。
+
+メモリーがとても少ない端末（約 0.5 GB）では、OpenRouter の登録のページがブラウザーで最後まで進みませんでした。
+そのときは「ブラウザーでうまくいかないとき」を押し、別の機器でログインしてください。
+
 ### よくある質問
+
+#### HauntChat を使うのに API キーは要りますか？
+
+Android 5.0 以降では、自分で用意しなくても始められます。最初の案内から、ブラウザーで OpenRouter にログインします（OpenRouter のアカウントが要ります）。HauntChat がそのアカウントのキーを受け取るので写す必要はなく、無料のモデルが自動で選ばれます。
+Android 4.4 以前と BlackBerry 10 では、別のスマホか PC で Gemini の無料のキーを作り、HauntChat に入れます。API キーを持っているなら、それを使うこともできます。
 
 #### Android 4.4（KitKat）・4.0・2.3 で AI チャットは使えますか？
 
@@ -348,12 +401,18 @@ Google Gemini なら、どの版でも要りません。PC が要るのは、And
 
 #### HauntChat は無料ですか？
 
-アプリは無料で、広告もアプリ内の課金もありません。AI の会社が API の料金を取る場合は、その会社から直接請求されます。無料の枠がある会社もあります。今の料金は各社で確かめてください。
+アプリは無料で、広告もアプリ内の課金もありません。
+AI を無料で使える分は、HauntChat のものではなく、外部のサービスの無料枠です（Android 5.0 以降は OpenRouter、4.4 以前と BlackBerry 10 は Google Gemini）。使える回数には上限があります。上限はそのサービスが決め、変わることがあります。無料で使えるモデルも入れ替わります。上限に達したら、また使えるようになるまで待ってください。
+OpenRouter でクレジットの購入をすすめる画面が出ることがありますが、買わなくても始められます。そのお金は HauntChat には入りません。有料のモデルや有料の API キーを使う場合は、その会社から直接請求されます。
 
 #### API キーは安全ですか？
 
-キーを送るのは、選んだ AI の会社（と、使っていれば自分の中継）だけです。Android 5.1 以前ではキーを難読化して保存するだけで、Android 2.3〜4.0 の直接の接続は TLS 1.0 です。
+キーを送るのは、選んだ AI の会社（と、使っていれば自分の中継）だけです。OpenRouter へのログインで受け取ったキーも、自分で入れたキーと同じく、端末の中だけに保存します。Android 5.1 以前ではキーを難読化して保存するだけで、Android 2.3〜4.0 の直接の接続は TLS 1.0 です。
 使用額の上限を付けた、このアプリ専用のキーを使ってください。[詳しく](#api-キーの扱いについての注意)
+
+#### OpenRouter のキーを消すには？
+
+HauntChat の「設定」で、OpenRouter の API キーを空にして「保存」を押します。消えるのは端末の中のキーだけです。キーそのものを使えなくするには、OpenRouter のサイトの API キーのページ（openrouter.ai/settings/keys）で削除してください。端末をなくしたときや人に譲るときは、こちらも行ってください。
 
 #### HauntChat は BlackBerry 10 でも使えますか？ root 化は要りますか？
 
@@ -364,25 +423,6 @@ Google Gemini なら、どの版でも要りません。PC が要るのは、And
 
 2026 年 12 月の時点で、実機は Sony Ericsson Xperia arc（Android 2.3.4）・Sony Xperia acro HD（4.0.4）・Vodafone VFD 200（5.1）・Kyocera Qua tab 01（5.1）・Sony Xperia Z5 Compact（7.0）・Xperia X Compact（8.0）・Xperia XZ2（15）・Google Pixel 6（17）・BlackBerry Classic（BlackBerry 10.3.3）です。
 Android 3.x（Honeycomb）は、エミュレーター（3.2）で確かめました。[表を見る](#作者が確かめた範囲)
-
-### 入手
-
-<https://drawerdev.github.io/ja/hauntchat/> か、このリポジトリの Releases から入れてください。
-各リリースに、APK の SHA-256 と、署名の証明書の指紋（SHA-256）を載せています。
-ほかの場所から入れたものは、偽物の可能性があります。
-
-### 始め方
-
-1. APK を入れます。Android 2.x〜4.x では、PC や別のスマホで保存してから、端末へ送ってください。
-2. HauntChat を開き、最初の案内のとおりに進めます。
-   - **Android 5.0 以降**: 「OpenRouter で無料で始める」を押し、ブラウザーでログインします。キーを写す必要はなく、無料のモデルが自動で選ばれます。1 日の上限は OpenRouter が決めます。
-   - **Android 4.4 以前と BlackBerry 10**: 「Gemini の無料キーで始める」を押します。キーは別のスマホか PC で作り、HauntChat に入れます。
-3. API キーを持っているなら、「自分のキーを使う」を押し、「設定」で会社を選び、キーを入れて、モデルを選びます。有料の会社の料金は、その会社から直接請求されます。
-
-無料のモデルは、入力を学習に使うことがあります。個人の情報は送らないでください。
-
-メモリーがとても少ない端末（約 0.5 GB）では、OpenRouter の登録のページがブラウザーで最後まで進みませんでした。
-そのときは「ブラウザーでうまくいかないとき」を押し、別の機器でログインしてください。
 
 ### つなぎ方
 
