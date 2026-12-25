@@ -31,8 +31,8 @@ public final class FreeStartErrors {
             return null;
         }
         if (isDailyFreeLimit(status, body)) {
-            return I18n.tr("You've used up today's free requests. You can use it again tomorrow.",
-                    "今日の無料の回数を使い切りました。明日また使えます");
+            return I18n.tr("You've reached the daily limit of OpenRouter's free tier. Try again tomorrow or later.",
+                    "OpenRouter の無料枠の、1 日の上限に達しました。明日以降にまた試してください");
         }
         if (isPrivacyBlocked(status, body)) {
             return I18n.tr("Your OpenRouter privacy settings don't allow free models.",

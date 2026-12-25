@@ -243,16 +243,16 @@ public final class OnboardingView extends ScrollView {
         String[] lines;
         if (gemini) {
             lines = new String[]{
-                    I18n.tr("Works with Google Gemini's free tier (Google sets the limits)",
-                            "Google Gemini の無料枠で使えます（上限は Google が決めます）"),
+                    I18n.tr("Uses Google Gemini's free tier, an outside service with limits",
+                            "外部のサービス「Google Gemini」の無料枠を使います（上限あり）"),
                     I18n.tr("You create the key on another phone or a computer",
                             "キーは、別のスマホか PC で作ります"),
                     I18n.tr("Your chats never pass through the developer", "会話は作者を通りません")
             };
         } else {
             lines = new String[]{
-                    I18n.tr("Free to use (OpenRouter sets the daily limit)",
-                            "無料で使えます（1 日の上限は OpenRouter が決めます）"),
+                    I18n.tr("Uses OpenRouter, an outside service with a free daily limit",
+                            "外部のサービス「OpenRouter」の無料枠を使います（上限あり）"),
                     I18n.tr("No need to copy a key", "キーのコピーは要りません"),
                     I18n.tr("Your chats never pass through the developer", "会話は作者を通りません")
             };
@@ -300,7 +300,7 @@ public final class OnboardingView extends ScrollView {
         col.addView(primary);
         col.addView(text(gemini
                         ? I18n.tr("Made with your Google account (18+)", "Google のアカウントで作ります（18 歳以上）")
-                        : I18n.tr("Sign in with your OpenRouter account", "OpenRouter のアカウントでログインします"),
+                        : I18n.tr("Opens the OpenRouter website", "OpenRouter のサイトが開きます"),
                 12, theme.subText, false, Gravity.CENTER, 0, 6, 0, 0));
 
         TextView own = secondaryButton(I18n.tr("Use my own key", "自分のキーを使う"));
@@ -409,8 +409,8 @@ public final class OnboardingView extends ScrollView {
         LinearLayout card = newCard();
         addNumbered(card, 1, I18n.tr("Sign in to OpenRouter (sign up if it's your first time)",
                 "OpenRouter にログイン（初めてなら登録）"), false);
-        addNumbered(card, 2, I18n.tr("If asked to buy credits, tap \"Maybe later!\" at the bottom",
-                "お金の画面が出たら、いちばん下の「Maybe later!」を押す"), true);
+        addNumbered(card, 2, I18n.tr("If OpenRouter asks you to buy credits, you don't need to: tap \"Maybe later!\" at the bottom",
+                "OpenRouter のお金の画面が出たら、買わずに、いちばん下の「Maybe later!」を押す"), true);
         addNumbered(card, 3, I18n.tr("Scroll down and tap \"Authorize\" on the right", "下に送って、右の「Authorize」を押す"), true);
         addNumbered(card, 4, I18n.tr("Return to HauntChat", "HauntChat に戻る"), true);
         col.addView(card);

@@ -1,6 +1,11 @@
 Chat with AI on Android 2.3 to 17, with one APK. It also runs on BlackBerry 10.
 
-Choose the service you like: Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service (you set the URL), or Ollama on your own LAN. You bring your own API key. Most of these are paid services that bill you directly; HauntChat itself does not charge or sell anything.
+You can start for free, with the free tier of an outside AI service (not part of HauntChat):
+* Android 5.0 and later: sign in to OpenRouter in your browser. There is no key to copy, and a free model is chosen for you.
+* Android 4.4 and older, and BlackBerry 10: the first-run guide shows how to create a free Gemini key on another phone or a PC.
+The services set the limits. Free models may use your input for training or to improve their products, so don't send personal information.
+
+Or bring your own API key and choose the service you like: Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service (you set the URL), or Ollama on your own LAN. Paid services bill you directly; HauntChat itself does not charge or sell anything.
 
 What it does:
 * Replies appear as they are written.

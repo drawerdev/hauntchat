@@ -50,7 +50,7 @@ public class FreeStartErrorsTest {
     public void messagesOnlyWhenFlagged() {
         assertNull(FreeStartErrors.messageFor(false, 429, PER_DAY));
         assertNull(FreeStartErrors.messageFor(false, 404, PRIVACY));
-        assertEquals("You've used up today's free requests. You can use it again tomorrow.",
+        assertEquals("You've reached the daily limit of OpenRouter's free tier. Try again tomorrow or later.",
                 FreeStartErrors.messageFor(true, 429, PER_DAY));
         assertEquals("Your OpenRouter privacy settings don't allow free models.",
                 FreeStartErrors.messageFor(true, 404, PRIVACY));
@@ -58,7 +58,7 @@ public class FreeStartErrorsTest {
         assertNull(FreeStartErrors.messageFor(true, 429, "50 requests per day"));
         assertNull(FreeStartErrors.messageFor(true, 404, "plain"));
         I18n.setLanguageMode(I18n.LANG_JA);
-        assertEquals("今日の無料の回数を使い切りました。明日また使えます",
+        assertEquals("OpenRouter の無料枠の、1 日の上限に達しました。明日以降にまた試してください",
                 FreeStartErrors.messageFor(true, 429, PER_DAY));
         assertEquals("OpenRouter のプライバシーの設定で、無料のモデルが使えません",
                 FreeStartErrors.messageFor(true, 404, PRIVACY));

@@ -1,6 +1,11 @@
 Android 2.3 から 17 まで、1 本の APK で AI とチャットできます。BlackBerry 10 でも動きます。
 
-つなぐ先は自分で選びます: Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama。API キーは自分で用意します。多くは有料のサービスで、料金はその会社から直接請求されます。HauntChat 自身は、お金を取ったり何かを売ったりしません。
+外部の AI サービスの無料枠を使って、無料で始められます（無料枠は HauntChat のものではありません）:
+* Android 5.0 以降: ブラウザーで OpenRouter にログインします。キーを写す必要はなく、無料のモデルが自動で選ばれます。
+* Android 4.4 以前と BlackBerry 10: 別のスマホか PC で Gemini の無料のキーを作る方法を、最初の案内で示します。
+使える回数の上限は、それぞれの会社が決めます。無料のモデルは、入力を学習や製品の改善に使うことがあるので、個人の情報は送らないでください。
+
+自分の API キーがあれば、つなぐ先を選べます: Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama。有料のサービスの料金は、その会社から直接請求されます。HauntChat 自身は、お金を取ったり何かを売ったりしません。
 
 できること:
 * 返事は、書かれるそばから表示されます。
