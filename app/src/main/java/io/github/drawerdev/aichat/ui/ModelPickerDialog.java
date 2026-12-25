@@ -81,6 +81,7 @@ public class ModelPickerDialog {
             ThemeTokens theme,
             String currentProviderId,
             String currentModelId,
+            String startProviderId,
             OnModelSelectedListener listener) {
         this.context = context;
         this.prefManager = prefManager;
@@ -88,8 +89,10 @@ public class ModelPickerDialog {
         this.currentProviderId = currentProviderId;
         this.currentModelId = currentModelId;
         this.listener = listener;
-        if (currentProviderId != null && currentProviderId.length() > 0) {
-            this.selectedFilterProvider = ProviderType.fromId(currentProviderId);
+        // The provider listed first; null means the one of the current model.
+        String shownProviderId = startProviderId != null ? startProviderId : currentProviderId;
+        if (shownProviderId != null && shownProviderId.length() > 0) {
+            this.selectedFilterProvider = ProviderType.fromId(shownProviderId);
         }
         loadSavedModelsFromPrefs();
     }

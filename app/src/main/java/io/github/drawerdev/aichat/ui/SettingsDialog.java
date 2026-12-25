@@ -56,6 +56,8 @@ public class SettingsDialog {
         void onExportMarkdownRequested();
         /** Copies the error report (latest failed reply in the open chat, if any) to the clipboard. */
         void onCopyErrorReportRequested();
+        /** The user switched provider with the pills; reported once when the screen closes. */
+        void onProviderChosen(ProviderType provider);
     }
 
     private final Context context;
@@ -71,6 +73,7 @@ public class SettingsDialog {
 
     private final Map<String, String> baseUrlsDraft = new HashMap<String, String>();
     private ProviderType selectedProvider = ProviderType.GEMINI;
+    private boolean providerSwitched = false;
 
     private String languageDraft;
     private boolean darkThemeDraft;
@@ -548,6 +551,7 @@ public class SettingsDialog {
                         persistProviderSettings(selectedProvider);
                         requestFocusOnHolder();
                         selectedProvider = p;
+                        providerSwitched = true;
                         updateProviderSectionUi();
                         ProviderLabels.maybeShowUntestedNotice(context, prefManager, p);
                     }
@@ -1387,6 +1391,9 @@ public class SettingsDialog {
         persistedOnClose = true;
         persistAllSettings();
         if (listener != null) {
+            if (providerSwitched) {
+                listener.onProviderChosen(selectedProvider);
+            }
             listener.onSettingsSaved();
         }
     }

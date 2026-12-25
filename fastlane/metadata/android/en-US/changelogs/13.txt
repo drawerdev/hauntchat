@@ -1,0 +1,8 @@
+Fixes for replies, plus a redrawn icon.
+
+* Ollama: normal replies were shown as errors. Fixed.
+* A reply cut off by a closed connection is now marked, and you can continue it.
+* Select Model opens at the provider you last chose in Settings.
+* AI chat titles, if turned on, are also made when the first reply works only after a resend.
+* The first-run guide says whose free tier you are using.
+* Sharper icon, with a themed icon on Android 13 and later.

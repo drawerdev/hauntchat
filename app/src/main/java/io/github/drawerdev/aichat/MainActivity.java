@@ -53,6 +53,7 @@ import io.github.drawerdev.aichat.net.LlmDispatcher;
 import io.github.drawerdev.aichat.net.ProviderAdapter;
 import io.github.drawerdev.aichat.ui.ProviderLabels;
 import io.github.drawerdev.aichat.util.ErrorReport;
+import io.github.drawerdev.aichat.util.FirstExchange;
 import io.github.drawerdev.aichat.net.RawHttpClient;
 import io.github.drawerdev.aichat.onboarding.OnboardingLogic;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
@@ -134,6 +135,9 @@ public class MainActivity extends Activity {
     private final List<ChatThread> drawerThreads = new ArrayList<ChatThread>();
     private long activeSystemPromptId = 0L;
     private String activeProviderId;
+    // Provider picked in settings but with no model chosen yet: the model picker opens on it.
+    // Not saved; the provider and model used for sending stay as they are.
+    private String pickerStartProviderId;
     private String activeModelId;
     private ModelInfo activeModelInfo;
     private boolean isStreaming = false;
@@ -1245,6 +1249,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onOpenRouterReady() {
                         activeProviderId = OnboardingLogic.OPENROUTER_PROVIDER_ID;
+                        pickerStartProviderId = null;
                         prefs.setActiveProviderId(activeProviderId);
                         final Runnable done = finishOnboardingRunnable;
                         selectFreeModel(true, done);
@@ -1260,6 +1265,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onGeminiReady(String chosen) {
                         activeProviderId = ProviderType.GEMINI.id;
+                        pickerStartProviderId = null;
                         prefs.setActiveProviderId(activeProviderId);
                         if (chosen != null) {
                             activeModelId = chosen;
@@ -1595,6 +1601,7 @@ public class MainActivity extends Activity {
         sessionGeneration++;
         currentThread = thread;
         activeProviderId = thread.providerId;
+        pickerStartProviderId = null;
         activeModelId = thread.modelId;
         activeModelInfo = null;
         activeSystemPromptId = thread.systemPromptId;
@@ -1750,10 +1757,13 @@ public class MainActivity extends Activity {
             openModelPicker();
             return;
         }
+        // Stored messages before this reply: all of them but the reply itself.
+        String titleText = firstExchangeText(messages.subList(0, idx),
+                dbHelper.getMessageCount(currentThread.id) - 1);
         List<ChatMessage> historyForApi = InterruptedReply.continuationHistory(messages, idx);
         String marked = last.content;
         last.content = InterruptedReply.strip(marked);
-        streamAssistantReply(last, historyForApi, false, "", marked);
+        streamAssistantReply(last, historyForApi, titleText.length() > 0, titleText, marked);
     }
 
     /**
@@ -1881,6 +1891,7 @@ public class MainActivity extends Activity {
                         }
                         if (!tokenHolder[0].isCancelled()
                                 && isFirstExchange
+                                && (continuedFrom == null || continuationGot[0])
                                 && firstUserText != null && firstUserText.length() > 0
                                 && assistantMsg.content != null && assistantMsg.content.length() > 0) {
                             dispatcher.generateTitle(provider, modelId, firstUserText, assistantMsg.content,
@@ -2084,7 +2095,18 @@ public class MainActivity extends Activity {
             ChatMessage removed = messages.remove(i);
             dbHelper.deleteMessage(removed.id);
         }
-        startAssistantResponse(false, "");
+        String titleText = firstExchangeText(messages, dbHelper.getMessageCount(currentThread.id));
+        startAssistantResponse(titleText.length() > 0, titleText);
+    }
+
+    /**
+     * The first user text when a retried or continued reply still belongs to the first exchange
+     * of a chat with its automatic title, so an AI title may be made; otherwise "".
+     */
+    private String firstExchangeText(List<ChatMessage> beforeReply, int storedBeforeReply) {
+        String first = beforeReply.isEmpty() ? "" : beforeReply.get(0).content;
+        return FirstExchange.isUntitledFirstExchange(beforeReply, storedBeforeReply,
+                currentThread.title, LlmDispatcher.buildLocalTitle(first)) ? first : "";
     }
 
     private boolean isAtListBottom() {
@@ -2191,13 +2213,14 @@ public class MainActivity extends Activity {
 
     private void openModelPicker() {
         ModelPickerDialog dialog = new ModelPickerDialog(
-                this, prefs, theme, activeProviderId, activeModelId,
+                this, prefs, theme, activeProviderId, activeModelId, pickerStartProviderId,
                 new ModelPickerDialog.OnModelSelectedListener() {
                     @Override
                     public void onModelSelected(ModelInfo model) {
                         if (model != null) {
                             activeModelInfo = model;
                             activeProviderId = model.providerId;
+                            pickerStartProviderId = null;
                             activeModelId = model.id;
                             prefs.setActiveProviderId(activeProviderId);
                             prefs.setActiveModelId(activeModelId);
@@ -2250,6 +2273,11 @@ public class MainActivity extends Activity {
                     public void onThemeChanged(boolean isDark) {
                         prefs.setDarkTheme(isDark);
                         applyTheme();
+                    }
+
+                    @Override
+                    public void onProviderChosen(ProviderType provider) {
+                        pickerStartProviderId = provider.id.equals(activeProviderId) ? null : provider.id;
                     }
 
                     @Override
