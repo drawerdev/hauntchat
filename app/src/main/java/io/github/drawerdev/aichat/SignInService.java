@@ -1,5 +1,7 @@
 package io.github.drawerdev.aichat;
 
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -39,6 +41,8 @@ public final class SignInService extends Service {
         }
     }
 
+    // No foregroundServiceType: useLoginService() never starts this on Android 14+, where it is required.
+    @SuppressLint("ForegroundServiceType")
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (Build.VERSION.SDK_INT < 21) {
@@ -58,6 +62,8 @@ public final class SignInService extends Service {
         return null;
     }
 
+    /** Only reached on API 21+ (see onStartCommand). */
+    @TargetApi(21)
     private Notification buildNotification() {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
