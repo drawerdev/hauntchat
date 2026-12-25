@@ -155,9 +155,13 @@ public final class OpenAiAdapter extends ProviderAdapter {
             if (choice == null) {
                 return ParseResult.empty();
             }
+            Object finishReason = choice.opt("finish_reason");
+            boolean finished = finishReason instanceof String
+                    && ((String) finishReason).length() > 0
+                    && !"null".equals(finishReason);
             JSONObject delta = choice.optJSONObject("delta");
             if (delta == null) {
-                return ParseResult.empty();
+                return new ParseResult(null, null, finished, null);
             }
             String textDelta = optNullableString(delta, "content");
             String thinkingDelta = optNullableString(delta, "reasoning_content");
@@ -167,7 +171,7 @@ public final class OpenAiAdapter extends ProviderAdapter {
             if (thinkingDelta == null) {
                 thinkingDelta = optNullableString(delta, "thinking");
             }
-            return new ParseResult(textDelta, thinkingDelta, false, null);
+            return new ParseResult(textDelta, thinkingDelta, finished, null);
         } catch (JSONException e) {
             return ParseResult.empty();
         }

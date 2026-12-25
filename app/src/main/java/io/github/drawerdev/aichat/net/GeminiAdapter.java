@@ -165,12 +165,19 @@ public final class GeminiAdapter extends ProviderAdapter {
 
             JSONArray candidates = json.optJSONArray("candidates");
             if (candidates == null || candidates.length() == 0) {
-                return ParseResult.empty();
+                // A blocked prompt gets no candidate at all; the block reason is the end.
+                JSONObject feedback = json.optJSONObject("promptFeedback");
+                String blockReason = optNullableString(feedback, "blockReason");
+                boolean blocked = blockReason != null && blockReason.length() > 0;
+                return new ParseResult(null, null, blocked, null);
             }
             JSONObject candidate = candidates.optJSONObject(0);
             if (candidate == null) {
                 return ParseResult.empty();
             }
+            String finishReason = optNullableString(candidate, "finishReason");
+            boolean finished = finishReason != null && finishReason.length() > 0
+                    && !"FINISH_REASON_UNSPECIFIED".equals(finishReason);
 
             StringBuilder textSb = new StringBuilder();
             StringBuilder thinkingSb = new StringBuilder();
@@ -198,7 +205,7 @@ public final class GeminiAdapter extends ProviderAdapter {
 
             String textOut = textSb.length() > 0 ? textSb.toString() : null;
             String thinkingOut = thinkingSb.length() > 0 ? thinkingSb.toString() : null;
-            return new ParseResult(textOut, thinkingOut, false, null);
+            return new ParseResult(textOut, thinkingOut, finished, null);
         } catch (JSONException e) {
             return ParseResult.empty();
         }

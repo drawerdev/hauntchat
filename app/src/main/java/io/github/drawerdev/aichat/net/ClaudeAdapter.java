@@ -188,6 +188,13 @@ public final class ClaudeAdapter extends ProviderAdapter {
             if ("message_stop".equals(type)) {
                 return ParseResult.done();
             }
+            if ("message_delta".equals(type)) {
+                String stopReason = optNullableString(json.optJSONObject("delta"), "stop_reason");
+                if (stopReason != null && stopReason.length() > 0) {
+                    return ParseResult.done();
+                }
+                return ParseResult.empty();
+            }
             if ("content_block_delta".equals(type)) {
                 JSONObject delta = json.optJSONObject("delta");
                 if (delta == null) {

@@ -407,9 +407,11 @@ public abstract class ProviderAdapter {
                 }
             }
         }
-        String msg = optNullableString(json, "message");
-        if (msg != null && msg.length() > 0) {
-            return msg;
+        // Only a text is an error: in every line of an Ollama reply "message" is an object
+        // that holds the reply itself.
+        Object msg = json.opt("message");
+        if (msg instanceof String && ((String) msg).length() > 0) {
+            return (String) msg;
         }
         String detail = optNullableString(json, "detail");
         if (detail != null && detail.length() > 0) {

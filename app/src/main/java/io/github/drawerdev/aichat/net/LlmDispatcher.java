@@ -16,6 +16,7 @@ import io.github.drawerdev.aichat.onboarding.OnboardingLogic;
 import io.github.drawerdev.aichat.security.SecurePrefManager;
 import io.github.drawerdev.aichat.util.I18n;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.URL;
@@ -164,6 +165,8 @@ public final class LlmDispatcher {
         Map<String, String> headers = buildRoutedHeaders(
                 adapter, provider, apiKey, targetUrl, routing, true);
 
+        final boolean expectsEndSignal = expectsEndSignal(provider, baseUrl);
+
         int attempt = 0;
         while (true) {
             if (cancelToken.isCancelled()) {
@@ -214,8 +217,10 @@ public final class LlmDispatcher {
                         state.cancelled = true;
                         return;
                     }
-                    if (!state.failed) {
-                        state.streamDone = true;
+                    if (!state.failed && endedWithoutSignal(state.streamDone, expectsEndSignal)) {
+                        state.failed = true;
+                        state.statusCode = 200;
+                        state.exception = new EOFException("reply ended without its end signal");
                     }
                 }
 
@@ -229,6 +234,9 @@ public final class LlmDispatcher {
                         // An error that arrived inside the reply came first; the dropped
                         // connection after it must not replace its text or number.
                         state.failed = true;
+                        return;
+                    }
+                    if (droppedAfterEnd(statusCode, e, state.streamDone)) {
                         return;
                     }
                     state.failed = true;
@@ -798,6 +806,29 @@ public final class LlmDispatcher {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Whether a reply from this place must carry an end signal (finish reason, message_stop,
+     * done) to count as complete. A base URL the user pointed elsewhere may be a compatible
+     * server that sends none. The relay's URL does not matter, only the provider's.
+     */
+    static boolean expectsEndSignal(ProviderType provider, String baseUrl) {
+        if (provider == ProviderType.OLLAMA || isBlank(baseUrl)) {
+            return true;
+        }
+        String host = extractHost(baseUrl);
+        return host != null && host.equalsIgnoreCase(extractHost(provider.defaultBaseUrl));
+    }
+
+    /** The body ended normally, but the reply is cut: a needed end signal never came. */
+    static boolean endedWithoutSignal(boolean streamDone, boolean expectsEndSignal) {
+        return !streamDone && expectsEndSignal;
+    }
+
+    /** The body was cut after the end signal: the whole reply had arrived. */
+    static boolean droppedAfterEnd(int statusCode, Exception e, boolean streamDone) {
+        return streamDone && statusCode >= 200 && statusCode < 300 && e instanceof EOFException;
     }
 
     static boolean isRetryableError(int statusCode, Exception e, String parsedStreamError) {

@@ -290,10 +290,12 @@ public final class RawHttpClient {
                 parseSseStream(bodyStream, socket, listener, cancelToken);
             }
 
-            if (cancelToken == null || !cancelToken.isCancelled()) {
-                listener.onComplete();
-            } else {
+            if (cancelToken != null && cancelToken.isCancelled()) {
                 listener.onError(statusCode, "", new IOException("Request cancelled"));
+            } else if (head.framing != null && head.framing.truncated) {
+                listener.onError(statusCode, "", new EOFException("reply body ended early"));
+            } else {
+                listener.onComplete();
             }
         } catch (Exception e) {
             if (cancelToken != null && cancelToken.isCancelled()) {
@@ -769,7 +771,8 @@ public final class RawHttpClient {
                 || head.statusCode == 304;
         if (transferEncoding != null
                 && transferEncoding.toLowerCase(Locale.US).contains("chunked")) {
-            stream = new ChunkedInputStream(in);
+            head.framing = new ChunkedInputStream(in);
+            stream = head.framing;
         } else {
             String contentLengthStr = head.getHeader("Content-Length");
             if (contentLengthStr != null) {
@@ -779,7 +782,8 @@ public final class RawHttpClient {
                         knownEmpty = true;
                     }
                     if (len >= 0) {
-                        stream = new FixedLengthInputStream(in, len);
+                        head.framing = new FixedLengthInputStream(in, len);
+                        stream = head.framing;
                     }
                 } catch (NumberFormatException ignored) {
                 }
@@ -988,6 +992,8 @@ public final class RawHttpClient {
     private static final class ResponseHead {
         final int statusCode;
         final Map<String, String> headers;
+        /** The body's length framing; null when the body ends only when the connection closes. */
+        FramedInputStream framing;
 
         ResponseHead(int statusCode, Map<String, String> headers) {
             this.statusCode = statusCode;
@@ -1004,7 +1010,17 @@ public final class RawHttpClient {
         }
     }
 
-    private static final class FixedLengthInputStream extends FilterInputStream {
+    /** A body whose end is announced by the sender, so a connection closed early can be told apart. */
+    private abstract static class FramedInputStream extends FilterInputStream {
+        /** Set when the connection ended before the announced end; reads still return -1. */
+        boolean truncated;
+
+        FramedInputStream(InputStream in) {
+            super(in);
+        }
+    }
+
+    private static final class FixedLengthInputStream extends FramedInputStream {
         private long remaining;
 
         FixedLengthInputStream(InputStream in, long contentLength) {
@@ -1020,6 +1036,8 @@ public final class RawHttpClient {
             int b = in.read();
             if (b != -1) {
                 remaining--;
+            } else {
+                truncated = true;
             }
             return b;
         }
@@ -1033,12 +1051,14 @@ public final class RawHttpClient {
             int n = in.read(b, off, toRead);
             if (n > 0) {
                 remaining -= n;
+            } else if (n == -1) {
+                truncated = true;
             }
             return n;
         }
     }
 
-    private static final class ChunkedInputStream extends FilterInputStream {
+    private static final class ChunkedInputStream extends FramedInputStream {
         private int chunkRemaining = 0;
         private boolean eof = false;
         private boolean needCrLfAfterChunk = false;
@@ -1060,6 +1080,7 @@ public final class RawHttpClient {
             int b = in.read();
             if (b == -1) {
                 eof = true;
+                truncated = true;
                 return -1;
             }
             chunkRemaining--;
@@ -1083,6 +1104,7 @@ public final class RawHttpClient {
             int n = in.read(b, off, toRead);
             if (n == -1) {
                 eof = true;
+                truncated = true;
                 return -1;
             }
             chunkRemaining -= n;
@@ -1099,6 +1121,7 @@ public final class RawHttpClient {
                 line = readAsciiHeaderLine(in);
                 if (line == null) {
                     eof = true;
+                    truncated = true;
                     return false;
                 }
                 if (line.length() > 0) {
