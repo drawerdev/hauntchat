@@ -1,0 +1,6 @@
+Starting a new chat and opening the side menu are easier.
+
+* The top right button now starts a new chat. Settings is in the side menu (top left button).
+* Swipe sideways on the chat screen to open or close the side menu.
+* "+ New chat" is now a large button at the bottom of the side menu.
+* Opening the side menu hides the keyboard, so more of the chat list shows.
