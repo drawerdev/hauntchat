@@ -111,8 +111,8 @@ public final class OnboardingLogic {
             };
         }
         return new String[] {
-                I18n.tr("Set up an AI service and key from the gear icon at the top right",
-                        "右上の歯車から、AI の会社とキーを設定してください")
+                I18n.tr("Set up an AI service and key in Settings, from the menu at the top left",
+                        "左上のメニューの「設定」から、AI の会社とキーを設定してください")
         };
     }
 

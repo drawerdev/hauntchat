@@ -73,14 +73,14 @@ public class OnboardingLogicTest {
         assertArrayEquals(new String[] {"Talk to AI, even on an old phone"},
                 OnboardingLogic.subtitleLines(OnboardingLogic.SUBTITLE_CONFIGURED));
         assertArrayEquals(
-                new String[] {"Set up an AI service and key from the gear icon at the top right"},
+                new String[] {"Set up an AI service and key in Settings, from the menu at the top left"},
                 OnboardingLogic.subtitleLines(OnboardingLogic.SUBTITLE_SETUP));
         I18n.setLanguageMode(I18n.LANG_JA);
         assertArrayEquals(new String[] {"準備ができました", "話しかけてみましょう"},
                 OnboardingLogic.subtitleLines(OnboardingLogic.SUBTITLE_READY));
         assertArrayEquals(new String[] {"古いスマホでも、AI と話せます"},
                 OnboardingLogic.subtitleLines(OnboardingLogic.SUBTITLE_CONFIGURED));
-        assertArrayEquals(new String[] {"右上の歯車から、AI の会社とキーを設定してください"},
+        assertArrayEquals(new String[] {"左上のメニューの「設定」から、AI の会社とキーを設定してください"},
                 OnboardingLogic.subtitleLines(OnboardingLogic.SUBTITLE_SETUP));
     }
 

@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
     private LinearLayout modelPillLayout;
     private TextView modelPillLabel;
     private ImageView modelPillChevron;
-    private ImageView settingsIconBtn;
+    private ImageView newChatIconBtn;
     private LinearLayout promptSubBar;
     private TextView promptChip;
 
@@ -564,10 +564,18 @@ public class MainActivity extends Activity {
             public void onDrawerStateChanged(boolean isOpen) {
                 setBackInterceptionEnabled(isOpen || (onboardingView != null && onboardingView.isOnStep2()));
                 if (isOpen) {
+                    ThemeTokens.hideSoftKeyboard(promptInput);
+                    drawerRoot.requestFocus();
                     refreshThreadList(drawerSearchInput != null ? drawerSearchInput.getText().toString() : "");
                 } else {
                     focusPromptForHardKeyboard();
                 }
+            }
+
+            @Override
+            public void onDrawerDragStart() {
+                ThemeTokens.hideSoftKeyboard(promptInput);
+                refreshThreadList(drawerSearchInput != null ? drawerSearchInput.getText().toString() : "");
             }
         });
 
@@ -655,19 +663,19 @@ public class MainActivity extends Activity {
         centerWrap.addView(modelPillLayout);
         topBar.addView(centerWrap);
 
-        settingsIconBtn = new ImageView(this);
-        FrameLayout.LayoutParams settingsLp = new FrameLayout.LayoutParams(iconTap, iconTap);
-        settingsLp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        settingsIconBtn.setLayoutParams(settingsLp);
-        settingsIconBtn.setPadding(pad, pad, pad, pad);
-        settingsIconBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        settingsIconBtn.setOnClickListener(new View.OnClickListener() {
+        newChatIconBtn = new ImageView(this);
+        FrameLayout.LayoutParams newChatLp = new FrameLayout.LayoutParams(iconTap, iconTap);
+        newChatLp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        newChatIconBtn.setLayoutParams(newChatLp);
+        newChatIconBtn.setPadding(pad, pad, pad, pad);
+        newChatIconBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        newChatIconBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openSettingsDialog();
+                startNewChatSession(true);
             }
         });
-        topBar.addView(settingsIconBtn);
+        topBar.addView(newChatIconBtn);
 
         mainRoot.addView(topBar);
     }
@@ -936,8 +944,24 @@ public class MainActivity extends Activity {
         mainRoot.addView(composerOuter);
     }
 
+    /** While searching with the on-screen keyboard up, the buttons make room for the results. */
+    private final Runnable updateDrawerButtons = new Runnable() {
+        @Override
+        public void run() {
+            boolean hide = drawerSearchInput.hasFocus() && drawerRoot.getHeight() < dp(280);
+            drawerNewBtn.setVisibility(hide ? View.GONE : View.VISIBLE);
+            drawerFooter.setVisibility(hide ? View.GONE : View.VISIBLE);
+        }
+    };
+
     private void buildDrawer() {
-        drawerRoot = new LinearLayout(this);
+        drawerRoot = new LinearLayout(this) {
+            @Override
+            protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+                super.onSizeChanged(w, h, oldw, oldh);
+                post(updateDrawerButtons);
+            }
+        };
         drawerRoot.setOrientation(LinearLayout.VERTICAL);
         drawerRoot.setFocusable(true);
         drawerRoot.setFocusableInTouchMode(true);
@@ -949,6 +973,7 @@ public class MainActivity extends Activity {
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.setPadding(dp(4), dp(4), dp(4), dp(10));
+        headerRow.setMinimumHeight(dp(42));
 
         drawerTitle = new TextView(this);
         drawerTitle.setText(I18n.tr("Chat History", "会話履歴"));
@@ -958,18 +983,6 @@ public class MainActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
         headerRow.addView(drawerTitle);
 
-        drawerNewBtn = new TextView(this);
-        drawerNewBtn.setText(I18n.tr("+ New", "+ 新規"));
-        drawerNewBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        drawerNewBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
-        drawerNewBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                slideContainer.closeDrawer();
-                startNewChatSession(true);
-            }
-        });
-        headerRow.addView(drawerNewBtn);
         drawerRoot.addView(headerRow);
 
         drawerSearchWrap = new LinearLayout(this);
@@ -996,6 +1009,12 @@ public class MainActivity extends Activity {
         drawerSearchInput.setPadding(0, dp(2), 0, dp(2));
         drawerSearchInput.setLayoutParams(new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        drawerSearchInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                updateDrawerButtons.run();
+            }
+        });
         drawerSearchInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -1040,6 +1059,26 @@ public class MainActivity extends Activity {
         });
         drawerRoot.addView(drawerThreadList);
 
+        drawerNewBtn = new TextView(this);
+        drawerNewBtn.setText(I18n.tr("+ New chat", "+ 新しい会話"));
+        drawerNewBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        drawerNewBtn.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        drawerNewBtn.setGravity(Gravity.CENTER);
+        drawerNewBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+        drawerNewBtn.setMinimumHeight(dp(48));
+        LinearLayout.LayoutParams newBtnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        newBtnLp.topMargin = dp(10);
+        drawerNewBtn.setLayoutParams(newBtnLp);
+        drawerNewBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                slideContainer.closeDrawer();
+                startNewChatSession(true);
+            }
+        });
+        drawerRoot.addView(drawerNewBtn);
+
         drawerFooter = new LinearLayout(this);
         drawerFooter.setOrientation(LinearLayout.HORIZONTAL);
         drawerFooter.setPadding(0, dp(10), 0, 0);
@@ -1047,8 +1086,9 @@ public class MainActivity extends Activity {
         drawerPromptBtn = new TextView(this);
         drawerPromptBtn.setText(I18n.tr("System Prompt", "システム指示"));
         drawerPromptBtn.setGravity(Gravity.CENTER);
-        drawerPromptBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        drawerPromptBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         drawerPromptBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
+        drawerPromptBtn.setMinimumHeight(dp(44));
         LinearLayout.LayoutParams fp1 = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
         fp1.rightMargin = dp(6);
@@ -1065,8 +1105,9 @@ public class MainActivity extends Activity {
         drawerSettingsBtn = new TextView(this);
         drawerSettingsBtn.setText(I18n.tr("Settings", "設定"));
         drawerSettingsBtn.setGravity(Gravity.CENTER);
-        drawerSettingsBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        drawerSettingsBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         drawerSettingsBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
+        drawerSettingsBtn.setMinimumHeight(dp(44));
         drawerSettingsBtn.setLayoutParams(new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
         drawerSettingsBtn.setOnClickListener(new View.OnClickListener() {
@@ -1401,7 +1442,7 @@ public class MainActivity extends Activity {
         composerOuter.setBackgroundColor(theme.bg);
 
         IconFactory.tintImageView(menuIconBtn, this, IconFactory.IconType.MENU, 20, theme.text);
-        IconFactory.tintImageView(settingsIconBtn, this, IconFactory.IconType.SETTINGS, 19, theme.text);
+        updateNewChatIcon();
 
         ThemeTokens.setBg(modelPillLayout, ThemeTokens.makeRoundedBg(
                 this, theme.surface, theme.border, 16, 1));
@@ -1437,7 +1478,7 @@ public class MainActivity extends Activity {
         drawerRoot.setBackgroundColor(theme.surfaceAlt);
         drawerTitle.setTextColor(theme.text);
         ThemeTokens.setBg(drawerNewBtn, ThemeTokens.makeRoundedBg(
-                this, theme.accentBg, theme.accentBg, 12, 0));
+                this, theme.accentBg, theme.accentBg, 24, 0));
         drawerNewBtn.setTextColor(theme.accentFg);
 
         ThemeTokens.setBg(drawerSearchWrap, ThemeTokens.makeRoundedBg(
@@ -1466,7 +1507,8 @@ public class MainActivity extends Activity {
         updateHeaderLabels();
         promptInput.setHint(I18n.tr("Type a message...", "メッセージを入力..."));
         drawerTitle.setText(I18n.tr("Chat History", "会話履歴"));
-        drawerNewBtn.setText(I18n.tr("+ New", "+ 新規"));
+        drawerNewBtn.setText(I18n.tr("+ New chat", "+ 新しい会話"));
+        newChatIconBtn.setContentDescription(I18n.tr("New chat", "新しい会話"));
         drawerSearchInput.setHint(I18n.tr("Search history...", "履歴を検索..."));
         drawerPromptBtn.setText(I18n.tr("System Prompt", "システム指示"));
         drawerSettingsBtn.setText(I18n.tr("Settings", "設定"));
@@ -1569,6 +1611,15 @@ public class MainActivity extends Activity {
         }
         updateWelcomeGhostAnimation();
         updateScrollToBottomBtn();
+        updateNewChatIcon();
+    }
+
+    /** The top right button is faint and disabled while the chat is still empty. */
+    private void updateNewChatIcon() {
+        boolean enabled = !messages.isEmpty();
+        int color = enabled ? theme.text : (theme.text & 0x00FFFFFF) | 0x59000000;
+        IconFactory.tintImageView(newChatIconBtn, this, IconFactory.IconType.NEW_CHAT, 20, color);
+        newChatIconBtn.setEnabled(enabled);
     }
 
     private void startNewChatSession(boolean stopOngoing) {

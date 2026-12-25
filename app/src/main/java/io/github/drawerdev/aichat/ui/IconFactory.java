@@ -140,20 +140,24 @@ public final class IconFactory {
             }
 
             case NEW_CHAT: {
-                Path box = new Path();
-                box.moveTo(11f * s, 5f * s);
-                box.lineTo(6f * s, 5f * s);
-                box.lineTo(5f * s, 6f * s);
-                box.lineTo(5f * s, 18f * s);
-                box.lineTo(6f * s, 19f * s);
-                box.lineTo(18f * s, 19f * s);
-                box.lineTo(19f * s, 18f * s);
-                box.lineTo(19f * s, 13f * s);
-                canvas.drawPath(box, stroke);
+                // A sheet of paper, open at the top right, with a pen over that corner.
+                Path paper = new Path();
+                paper.moveTo(12f * s, 4f * s);
+                paper.lineTo(6f * s, 4f * s);
+                paper.quadTo(4f * s, 4f * s, 4f * s, 6f * s);
+                paper.lineTo(4f * s, 18f * s);
+                paper.quadTo(4f * s, 20f * s, 6f * s, 20f * s);
+                paper.lineTo(18f * s, 20f * s);
+                paper.quadTo(20f * s, 20f * s, 20f * s, 18f * s);
+                paper.lineTo(20f * s, 12f * s);
+                canvas.drawPath(paper, stroke);
 
                 Path pen = new Path();
-                pen.moveTo(10.5f * s, 13.5f * s);
-                pen.lineTo(18.5f * s, 5.5f * s);
+                pen.arcTo(new RectF(17.8f * s, 2f * s, 22f * s, 6.2f * s), 225f, 180f);
+                pen.lineTo(12.5f * s, 14.5f * s);
+                pen.lineTo(8.5f * s, 15.5f * s);
+                pen.lineTo(9.5f * s, 11.5f * s);
+                pen.close();
                 canvas.drawPath(pen, stroke);
                 break;
             }
