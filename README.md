@@ -51,7 +51,7 @@ models may use your input for training or to improve their products, so don't se
 If you already have an API key, bring your own key (BYOK) for Google Gemini, OpenRouter, OpenAI,
 Anthropic Claude, an OpenAI-compatible service or Ollama on your LAN.
 Google Gemini connects straight from the phone on every version, with no PC.
-(Version 0.2.1, checked on real phones in December 2026.)
+(Version 0.3.0, checked on real phones in December 2026.)
 
 - Chat with Google Gemini, OpenRouter, OpenAI, Anthropic Claude, any OpenAI-compatible service
   (you set the URL), or Ollama on your LAN.
@@ -341,7 +341,7 @@ HauntChat は、公式の AI アプリが入らなくなった古い Android で
 
 API キーを持っているなら、自分のキー（BYOK: Bring Your Own Key）で Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス・家の LAN の中の Ollama につなげます。
 Google Gemini には、どの版でも端末からそのままつながり、PC は要りません。
-（版 0.2.1。2026 年 12 月に実機で確かめた時点）
+（版 0.3.0。2026 年 12 月に実機で確かめた時点）
 
 - Google Gemini・OpenRouter・OpenAI・Anthropic Claude・OpenAI 互換のサービス（接続先を自分で指定）・家の LAN の中の Ollama と会話できます。
 - 返事は、書かれるそばから表示されます。画像（対応するモデルだけ）とテキストファイルも送れます。
