@@ -5,8 +5,8 @@
 <h1 align="center">HauntChat</h1>
 
 <p align="center">
-  AI chat for old Android phones. Start free, or bring your own key.<br>
-  古い Android で使える AI チャット。無料で始められます。自分のキーも使えます。
+  AI chat for old and new Android phones. Start free, or bring your own key.<br>
+  古い端末でも、新しい端末でも使える AI チャット。無料で始められます。自分のキーも使えます。
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@
 
 **Chat with AI on Android 2.3 to 17, with one APK.**
 
-HauntChat is a free, open-source AI chat app for old Android phones, including versions that
+HauntChat is a free, open-source AI chat app for old and new Android phones, including versions that
 official AI apps no longer install on. One 0.3 MB APK runs on every Android version from 2.3
 (Gingerbread) to 17, and also on BlackBerry 10.
 
@@ -317,9 +317,9 @@ AI is used in development.
 
 ### Other apps by drawerdev
 
-- [Mataoto](https://github.com/drawerdev/mataoto) — Turn an old Android phone into a music player worth looking at. (Android 5.0+)
-- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — A light music player and home screen for old Android phones. (Android 2.1–14)
-- [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old Android phones. (Android 2.1+)
+- [Mataoto](https://github.com/drawerdev/mataoto) — A music player worth looking at. Turns an old phone into a dedicated player. (Android 5.0–17. For Android 2.1–4.4 or slow phones up to Android 14: [Mataoto Lite](https://github.com/drawerdev/mataotolite))
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old and new Android phones. (Android 2.1–17)
+- [TrailPocket](https://github.com/drawerdev/trailpocket) — Offline map, search and walking or cycling routes for old and new Android phones. (Android 4.4–17)
 
 See <https://drawerdev.github.io/> for the full list.
 
@@ -333,7 +333,7 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 
 **Android 2.3 から 17 まで、1 本の APK で AI とチャットできます。**
 
-HauntChat は、公式の AI アプリが入らなくなった古い Android でも使える、無料・オープンソースの AI チャットです。
+HauntChat は、古い端末でも、新しい端末でも使える、無料・オープンソースの AI チャットです。公式の AI アプリが入らなくなった版の Android でも使えます。
 0.3MB の 1 本の APK が、Android 2.3（Gingerbread）から 17 までのどの版でも動き、BlackBerry 10 でも動きます。
 
 外部の AI サービスの無料枠を使って、無料で始められます。Android 5.0 以降は、ブラウザーで OpenRouter にログインします。キーを写す必要はなく、無料のモデルが自動で選ばれます。Android 4.4 以前と BlackBerry 10 では、別のスマホか PC で Gemini の無料のキーを作る方法を、最初の案内で示します。
@@ -561,9 +561,9 @@ GPL-3.0-or-later。中継（`companion-proxy/`）も同じです。[LICENSE](LIC
 
 ### drawerdev のほかのアプリ
 
-- [Mataoto](https://github.com/drawerdev/mataoto) — 古い Android を、眺めて楽しい音楽専用機に。（Android 5.0+）
-- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — 古い Android のための、ホーム画面にもなる軽い音楽プレイヤー。（Android 2.1–14）
-- [Kurakagi](https://github.com/drawerdev/kurakagi) — 古い Android のための、通信しない 2 段階認証（TOTP）。（Android 2.1+）
+- [Mataoto](https://github.com/drawerdev/mataoto) — 眺めて楽しい音楽プレイヤー。古いスマホを音楽専用機に。（Android 5.0〜17。4.4 以前か、動作が重い 14 までの端末は [Mataoto Lite](https://github.com/drawerdev/mataotolite)）
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — 通信しない 2 段階認証（TOTP）。古い端末でも、新しい端末でも。（Android 2.1〜17）
+- [TrailPocket](https://github.com/drawerdev/trailpocket) — 通信しない地図。検索と、徒歩・自転車の道案内も。（Android 4.4〜17）
 
 一覧は <https://drawerdev.github.io/> にあります。
 
