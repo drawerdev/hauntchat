@@ -319,6 +319,7 @@ AI is used in development.
 
 - [Mataoto](https://github.com/drawerdev/mataoto) — A music player worth looking at. Turns an old phone into a dedicated player. (Android 5.0–17. For Android 2.1–4.4 or slow phones up to Android 14: [Mataoto Lite](https://github.com/drawerdev/mataotolite))
 - [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old and new Android phones. (Android 2.1–17)
+- [PocketHop](https://github.com/drawerdev/pockethop) — iPhone, PC, BlackBerry 10, Windows Phone: connect them all to one Android phone. (Android 2.3–17, BlackBerry 10)
 - [TrailPocket](https://github.com/drawerdev/trailpocket) — Offline map, search and walking or cycling routes for old and new Android phones. (Android 4.4–17)
 
 See <https://drawerdev.github.io/> for the full list.
@@ -563,6 +564,7 @@ GPL-3.0-or-later。中継（`companion-proxy/`）も同じです。[LICENSE](LIC
 
 - [Mataoto](https://github.com/drawerdev/mataoto) — 眺めて楽しい音楽プレイヤー。古いスマホを音楽専用機に。（Android 5.0〜17。4.4 以前か、動作が重い 14 までの端末は [Mataoto Lite](https://github.com/drawerdev/mataotolite)）
 - [Kurakagi](https://github.com/drawerdev/kurakagi) — 通信しない 2 段階認証（TOTP）。古い端末でも、新しい端末でも。（Android 2.1〜17）
+- [PocketHop](https://github.com/drawerdev/pockethop) — iPhone も PC も、BlackBerry 10 も Windows Phone も、Android 1 台につながる。（Android 2.3〜17、BlackBerry 10）
 - [TrailPocket](https://github.com/drawerdev/trailpocket) — 通信しない地図。検索と、徒歩・自転車の道案内も。（Android 4.4〜17）
 
 一覧は <https://drawerdev.github.io/> にあります。
