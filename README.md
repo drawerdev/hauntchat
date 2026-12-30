@@ -1,36 +1,59 @@
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="">
+  <img src="art/readme/hero.jpg" width="100%" alt="HauntChat, an app for Android 2.3–17. The same AI chat on an old Android phone, a new Android phone and a BlackBerry.">
 </p>
 
 <h1 align="center">HauntChat</h1>
 
 <p align="center">
-  AI chat for old and new Android phones. Start free, or bring your own key.<br>
-  古い端末でも、新しい端末でも使える AI チャット。無料で始められます。自分のキーも使えます。
+  <strong>AI chat for old and new Android phones. Start free, or bring your own key.</strong><br>
+  Gemini, OpenRouter, OpenAI-compatible services and more. Free, no ads, no tracking.
 </p>
 
 <p align="center">
-  <strong>Free · No ads · Connects only to the AI you choose · Android 2.3–17 / BlackBerry 10 · 0.3 MB · GPL-3.0-or-later</strong>
+  <a href="https://github.com/drawerdev/hauntchat/releases/latest"><img src="art/readme/download.svg" height="64" alt="Download APK. Android 2.3–17, BlackBerry 10, 0.3 MB"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/drawerdev/hauntchat/releases/latest"><strong>Download APK</strong></a>
+  <a href="https://drawerdev.github.io/hauntchat/">Website</a>
   &nbsp;·&nbsp;
-  <a href="https://drawerdev.github.io/hauntchat/"><strong>Website</strong></a>
+  <a href="https://drawerdev.github.io/news/">What's new</a>
   &nbsp;·&nbsp;
   <a href="#日本語"><strong>日本語</strong></a>
 </p>
 
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23%" alt="Start screen">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23%" alt="Chat">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23%" alt="Chat history">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="Settings">
-</p>
+<br>
 
-<p align="center">
-  <sub>Screenshots: Sony Xperia acro HD (SO-03D), Android 4.0.4. From the left: the start screen, a chat, chat history, settings. The chat is a sample made for the screenshots.</sub>
-</p>
+<img src="art/readme/start-free.jpg" width="50%" align="right" alt="The first screen: Start free with OpenRouter, or Use my own key">
+
+### Start free, with no key to copy
+
+On Android 5.0 and later, sign in to OpenRouter in your browser, and a free model is chosen for you. On older phones, a guide shows how to get a free Gemini key.
+
+Free models have daily limits and may use your input for training. Don't send personal information.
+
+<br clear="both">
+
+<img src="art/readme/old-phones.jpg" width="50%" align="left" alt="An AI chat on an old Android phone and on a BlackBerry">
+
+### For phones the official apps left behind
+
+One 0.3 MB APK for Android 2.3 to 17, and BlackBerry 10. It does not need Google Play.
+
+Gemini connects straight from the phone on every version. [Other services on Android 4.4 and older](#how-it-connects) go through a small relay on your PC.
+
+<br clear="both">
+
+<img src="art/readme/no-middleman.jpg" width="50%" align="right" alt="The start screen of HauntChat">
+
+### Your chats never pass through the developer
+
+The app connects only to the AI you choose, and to your own relay if you use one.
+
+No ads and no tracking. The source code is open.
+
+<br clear="both">
+
+<p align="center"><sub>The screens are the real app, version 0.3.0, captured in emulators at each screen size. "Your AI model" is a placeholder for the model you choose. The text is the start of a real AI reply. The devices are drawn.</sub></p>
 
 ---
 
@@ -207,11 +230,18 @@ HauntChat runs on Android 2.3, 3.x, 4.0, 4.1, 4.2, 4.3, 4.4, 5, 6, 7, 8, 9, 10, 
 
 ### Permissions
 
+HauntChat asks for no access to your contacts or location.
+
+<details>
+<summary>Show each permission and why</summary>
+
 | Permission | Why |
 |---|---|
 | `android.permission.INTERNET` | To send your messages to the AI provider you chose (or to your relay) and receive the replies. |
 | `android.permission.FOREGROUND_SERVICE` | To keep the app running while you sign in to OpenRouter in the browser (Android 5.0–13). It stops when the sign-in ends. |
 | `android.permission.WRITE_EXTERNAL_STORAGE` (Android 4.3 and older only) | To save exported chat history to the Downloads folder. Not requested on Android 4.4 and later. |
+
+</details>
 
 ### Providers and the "Untested" mark
 
@@ -245,13 +275,21 @@ report it (see "Report a problem").
 
 What the author found in December 2026 when connecting HauntChat on Android 4.4 and older:
 
+<details>
+<summary>Show the details</summary>
+
 - "Auto" uses the relay if you set its URL, and connects directly if not. You can change this in Settings.
 - OpenRouter, OpenAI, Anthropic Claude, DeepSeek and Ollama's cloud refused a direct connection from both
   the 2.3.7 and 4.4.2 emulators.
 - OpenAI-compatible services differ. Sakura's AI service (api.ai.sakura.ad.jp) accepted the connection
   from the 4.4.2 emulator, but not from 2.3.7; a chat has not been tried.
 
+</details>
+
 ### Tested by the author
+
+<details>
+<summary>Show the table</summary>
 
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
@@ -268,6 +306,8 @@ What the author found in December 2026 when connecting HauntChat on Android 4.4 
 | Emulator (tablet screen) | 3.2 | emulator | Install and start, the main screens, settings, Japanese and the light theme, the chat list; a direct connection to Google Gemini reached Google's server (a fake key was used, so there was no chat) | 2026-12 |
 | Emulator | 4.4.2 | emulator | With a local test server instead of a real AI provider: retries, interrupted replies and "Continue", the "Physical keyboard" setting | 2026-12 |
 
+</details>
+
 ### Reports from users
 
 | Device | Android | Result | Report | Date |
@@ -277,6 +317,9 @@ What the author found in December 2026 when connecting HauntChat on Android 4.4 
 Does it work on your phone? Tell us with the "Device report" issue form, or the form at <https://drawerdev.github.io/>.
 
 ### Build
+
+<details>
+<summary>Show how to build</summary>
 
 Requirements: JDK 17 or later and the Android SDK with platform 36 (set `sdk.dir` in
 `local.properties` or the `ANDROID_HOME` environment variable).
@@ -296,6 +339,8 @@ and `HAUNTCHAT_KEY_PASSWORD` from `~/.gradle/gradle.properties` or the environme
 to the debug key.
 
 The relay's tests: `python companion-proxy/test_proxy.py`.
+
+</details>
 
 ### Report a problem
 
@@ -331,6 +376,48 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 ---
 
 ## 日本語
+
+<p>
+  <a href="https://github.com/drawerdev/hauntchat/releases/latest"><img src="art/readme/download-ja.svg" height="64" alt="APK を入手。Android 2.3〜17・BlackBerry 10・0.3 MB"></a>
+</p>
+
+**古い端末でも、新しい端末でも使える AI チャット。** 無料で始められます。自分のキーも使えます。
+
+[サイト](https://drawerdev.github.io/ja/hauntchat/) · [更新情報](https://drawerdev.github.io/ja/news/)
+
+<br>
+
+<img src="art/readme/start-free.jpg" width="50%" align="right" alt="最初の画面。「OpenRouter で無料で始める」と「自分のキーを使う」が選べる（英語の表示）">
+
+### 無料で始められて、キーを写さなくてよい
+
+Android 5.0 以降は、ブラウザーで OpenRouter にログインするだけです。無料のモデルが自動で選ばれます。もっと古い端末では、Gemini の無料のキーの作り方を案内します。
+
+無料のモデルには 1 日の上限があり、入力を学習に使うことがあります。個人の情報は送らないでください。
+
+<br clear="both">
+
+<img src="art/readme/old-phones.jpg" width="50%" align="left" alt="古い Android と BlackBerry での AI との会話">
+
+### 公式アプリが入らなくなった端末にも
+
+0.3 MB の APK 1 本で、Android 2.3〜17 と BlackBerry 10 に。Google Play は要りません。
+
+Gemini には、どの版でも端末からそのままつながります。[Android 4.4 以前でほかの会社を使うとき](#つなぎ方)は、PC で動かす小さな中継を通します。
+
+<br clear="both">
+
+<img src="art/readme/no-middleman.jpg" width="50%" align="right" alt="HauntChat の起動時の画面">
+
+### 会話は開発者を通らない
+
+つなぐのは、選んだ AI の会社と、使っていれば自分の中継だけです。
+
+広告も追跡もありません。ソースコードを公開しています。
+
+<br clear="both">
+
+<p align="center"><sub>画面は本物のアプリ（版 0.3.0）を、エミュレーターで各画面の大きさにして写したものです。「Your AI model」は、選んだモデルの名前が出る所の仮の名前です。会話の文は、本物の AI の返事の冒頭です。端末は絵です。</sub></p>
 
 **Android 2.3 から 17 まで、1 本の APK で AI とチャットできます。**
 
@@ -466,11 +553,18 @@ HauntChat は、Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8�
 
 ### 権限
 
+連絡先と位置の権限は求めません。
+
+<details>
+<summary>権限と理由の表を見る</summary>
+
 | 権限 | 使う理由 |
 |---|---|
 | `android.permission.INTERNET` | 選んだ AI の会社（か中継）へメッセージを送り、返事を受け取るため。 |
 | `android.permission.FOREGROUND_SERVICE` | ブラウザーで OpenRouter にログインしている間、アプリが終わらされないようにするため（Android 5.0〜13）。ログインが終わると止まります。 |
 | `android.permission.WRITE_EXTERNAL_STORAGE`（Android 4.3 以前だけ） | 書き出した会話の履歴を「Download」フォルダに保存するため。Android 4.4 以降では求めません。 |
+
+</details>
 
 ### つなげる会社と「未確認」の印
 
@@ -491,7 +585,7 @@ HauntChat は、Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8�
 
 - **Android 5.1 以前**の端末では、端末の中に安全な鍵の保管場所（Android Keystore）がないため、API キーは**難読化して保存するだけ**です。端末を取られたり中身を抜かれたりすると、キーが読まれるおそれがあります。
 - そのため、どの端末でも**使用額の上限を付けた、このアプリ専用のキー**を使ってください。
-- 古い端末では、**キーを PC 側の中継に置く「代理認証モード」**をお勧めします。こうすると端末にはキーを入れずに済みます。設定は [companion-proxy/README.md](companion-proxy/README.md) の「代理認証モードの設定」にあります。
+- 古い端末では、キーを PC 側の中継に置く**代理認証モード**をお勧めします。こうすると端末にはキーを入れずに済みます。設定は [companion-proxy/README.md](companion-proxy/README.md) の「代理認証モードの設定」にあります。
 - **中継と端末の間は暗号化されない HTTP です。** 家の LAN の中だけで使い、中継をインターネットに公開しないでください。
 - **Android 2.3〜4.0 の直接の接続は TLS 1.0 で、今の基準では弱い暗号化です。** API キーもこの通信で送られます。接続先の証明書は確かめています。Google が受け付けをやめれば使えなくなります。中継のほうが安全です。
 
@@ -499,11 +593,19 @@ HauntChat は、Android 2.3、3.x、4.0、4.1、4.2、4.3、4.4、5、6、7、8�
 
 Android 4.4 以前で HauntChat をつないだときの、2026 年 12 月に作者が確かめた結果です。
 
+<details>
+<summary>詳しく見る</summary>
+
 - 「自動」は、中継の URL を設定していれば中継、なければ直接つなぎます（設定で変えられます）。
 - OpenRouter・OpenAI・Anthropic Claude・DeepSeek・Ollama のクラウドには、2.3.7 と 4.4.2 のエミュレーターのどちらからも、直接の接続を断られました。
 - OpenAI 互換のサービスは、会社によって違います。さくらの AI（api.ai.sakura.ad.jp）は、4.4.2 のエミュレーターからの接続は受け付け、2.3.7 からは断りました。会話は試していません。
 
+</details>
+
 ### 作者が確かめた範囲
+
+<details>
+<summary>表を見る</summary>
 
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
@@ -520,6 +622,8 @@ Android 4.4 以前で HauntChat をつないだときの、2026 年 12 月に作
 | エミュレーター（タブレットの画面） | 3.2 | エミュレーター | 入れる・起動・主な画面・設定・日本語と明るい表示・会話の一覧。直接の接続で Google Gemini のサーバーまで届いた（作り物のキーを使ったので、会話はしていない） | 2026-12 |
 | エミュレーター | 4.4.2 | エミュレーター | 本物の AI の会社の代わりに手元の試験用のサーバーで: 送り直し、途中で止まった返事と「続きから」、「物理キーボード」の設定 | 2026-12 |
 
+</details>
+
 ### 利用者の報告
 
 | 機種 | Android | 結果 | 報告 | 日付 |
@@ -529,6 +633,9 @@ Android 4.4 以前で HauntChat をつないだときの、2026 年 12 月に作
 お使いの端末で動きましたか？ Issue の「動作の報告」か、<https://drawerdev.github.io/> のフォームで知らせてください。
 
 ### ビルド
+
+<details>
+<summary>手順を見る</summary>
 
 必要なもの: JDK 17 以降と、プラットフォーム 36 の入った Android SDK（`local.properties` の `sdk.dir` か、環境変数 `ANDROID_HOME` で場所を指定）。
 
@@ -545,6 +652,8 @@ APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
 設定がないときも `./gradlew assembleRelease` は成功し、**署名していない** APK ができます。デバッグ用の鍵で代わりに署名することはありません。
 
 中継のテスト: `python companion-proxy/test_proxy.py`。
+
+</details>
 
 ### 問題の報告
 
